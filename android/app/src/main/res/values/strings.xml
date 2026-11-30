@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Slythox</string>
     <string name="title_activity_main">Slythox</string>
-    <string name="package_name">com.muneeb.neonserpents</string>
-    <string name="custom_url_scheme">com.muneeb.neonserpents</string>
+    <string name="package_name">com.muneebgulistan.slythox</string>
+    <string name="custom_url_scheme">com.muneebgulistan.slythox</string>
     <!-- Production Google AdMob App ID -->
     <string name="admob_app_id">ca-app-pub-2429367755608627~9936865964</string>
 </resources>

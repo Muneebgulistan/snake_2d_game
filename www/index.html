@@ -241,6 +241,21 @@
   .ability-btn.ready small { color: var(--accent); }
   #ghost-btn.ready small { color: #D8B4FE; }
   #magnet-btn.ready small { color: var(--accent-2); }
+  .ability-btn.active {
+    border-color: rgba(255, 255, 255, 0.85);
+    background: linear-gradient(180deg, rgba(0, 217, 255, 0.32), rgba(16, 26, 45, 0.96));
+    color: #fff;
+    box-shadow: 0 0 22px rgba(0, 217, 255, 0.36), var(--glass-highlight);
+  }
+  .ability-btn.active small { color: #fff; background: rgba(0, 217, 255, 0.35); }
+  .ability-btn.empty {
+    opacity: 0.78;
+    border-style: dashed;
+    border-color: rgba(255, 176, 32, 0.45);
+    background: rgba(16, 24, 42, 0.72);
+    color: var(--text-dim);
+  }
+  .ability-btn.empty small { color: var(--gold); background: rgba(255, 176, 32, 0.14); }
   .ability-btn:not(:disabled):hover { transform: translateY(-2px); filter: brightness(1.08); }
   .ability-btn:not(:disabled):active { transform: scale(0.94); }
 
@@ -1996,6 +2011,565 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
+
+  /* ============================================================
+     CLASSIC SNAKE MODE (NOKIA 3310 INSPIRED)
+     ============================================================ */
+  .mode-cards-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+  }
+  .mode-select-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 12px 13px;
+    border-radius: 16px;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.15s ease, filter 0.15s ease;
+  }
+  .mode-select-card:active { transform: scale(0.97); }
+  .mode-select-card.arena-card {
+    border: 1px solid rgba(0, 245, 160, 0.48);
+    background: linear-gradient(135deg, rgba(0, 245, 160, 0.20) 0%, rgba(0, 217, 255, 0.16) 100%);
+    box-shadow: 0 8px 24px rgba(0, 245, 160, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+  .mode-select-card.arena-card:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 12px 28px rgba(0, 217, 255, 0.28); }
+  .mode-select-card.classic-card {
+    border: 1px solid rgba(57, 240, 120, 0.45);
+    background: linear-gradient(135deg, rgba(7, 28, 11, 0.94) 0%, rgba(18, 57, 26, 0.85) 100%);
+    box-shadow: 0 8px 24px rgba(57, 240, 120, 0.12), inset 0 1px 0 rgba(139, 255, 98, 0.16);
+  }
+  .mode-select-card.classic-card:hover { transform: translateY(-2px); border-color: #39F078; box-shadow: 0 12px 28px rgba(57, 240, 120, 0.22); }
+  .mode-card-badge {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+  .arena-card .mode-card-badge { background: linear-gradient(135deg, #00F5A0, #00D9FF); color: #04131A; }
+  .classic-card .mode-card-badge { background: rgba(57, 240, 120, 0.18); color: #8BFF62; border: 1px solid rgba(139, 255, 98, 0.45); }
+  .mode-card-title {
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: #F4F9FF;
+  }
+  .classic-card .mode-card-title { color: #E8F7E9; }
+  .mode-card-desc {
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--text-dim);
+  }
+  .classic-card .mode-card-desc { color: #9CB9A0; }
+
+  #classic-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: none;
+    flex-direction: column;
+    background: radial-gradient(circle at 50% 35%, #0B2413 0%, #06130D 75%);
+    color: #E8F7E9;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+  .classic-shell {
+    width: 100%;
+    max-width: 1260px;
+    height: 100%;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(220px, 265px) minmax(0, 1fr) minmax(220px, 265px);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 14px 18px;
+    align-items: center;
+  }
+  .classic-panel {
+    background: rgba(7, 28, 11, 0.88);
+    border: 1px solid #1E5429;
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(139, 255, 98, 0.10);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .classic-left-panel {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: stretch;
+    justify-content: space-between;
+  }
+  .classic-logo {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    color: #39F078;
+    text-shadow: 0 0 14px rgba(57, 240, 120, 0.35);
+  }
+  .classic-mode-pill {
+    display: inline-block;
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(57, 240, 120, 0.14);
+    border: 1px solid rgba(57, 240, 120, 0.45);
+    color: #8BFF62;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .classic-desc {
+    font-size: 13px;
+    line-height: 1.48;
+    color: #9CB9A0;
+  }
+  .classic-feature-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .classic-feature-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #E8F7E9;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: rgba(18, 57, 26, 0.45);
+    border: 1px solid rgba(57, 240, 120, 0.18);
+  }
+  .classic-feature-list li::before {
+    content: '■';
+    color: #39F078;
+    font-size: 10px;
+  }
+  .classic-btn {
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 11px;
+    border: 1px solid #266934;
+    background: rgba(18, 57, 26, 0.72);
+    color: #E8F7E9;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+    touch-action: manipulation;
+  }
+  .classic-btn:hover { border-color: #39F078; background: rgba(25, 79, 36, 0.88); }
+  .classic-btn:active { transform: scale(0.96); }
+  .classic-btn.primary {
+    background: linear-gradient(135deg, #39F078 0%, #8BFF62 100%);
+    color: #06130D;
+    border-color: #C3FFA1;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    box-shadow: 0 6px 20px rgba(57, 240, 120, 0.25);
+  }
+  .classic-btn.primary:hover { filter: brightness(1.06); }
+  .classic-btn.cyan {
+    border-color: rgba(0, 217, 255, 0.55);
+    color: #00D9FF;
+    background: rgba(0, 217, 255, 0.10);
+  }
+  .classic-center-col {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+  .classic-center-header {
+    width: 100%;
+    max-width: 520px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .classic-title {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #E8F7E9;
+    font-family: 'Courier New', Consolas, monospace;
+  }
+  .classic-score-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .classic-pill {
+    padding: 5px 11px;
+    border-radius: 10px;
+    background: #071C0B;
+    border: 1px solid #1E5429;
+    font-family: 'Courier New', Consolas, monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: #9CB9A0;
+  }
+  .classic-pill b { color: #8BFF62; font-size: 15px; margin-left: 4px; }
+  .classic-pill.best b { color: #FFCF55; }
+  .classic-board-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    border-radius: 16px;
+    background: #071C0B;
+    border: 2px solid #2A7B3B;
+    box-shadow: 0 0 28px rgba(57, 240, 120, 0.14), inset 0 0 18px rgba(0, 0, 0, 0.55);
+  }
+  #classic-canvas {
+    display: block;
+    background: #071C0B;
+    border-radius: 8px;
+    touch-action: none;
+    image-rendering: pixelated;
+  }
+  .classic-overlay {
+    position: absolute;
+    inset: 8px;
+    border-radius: 10px;
+    background: rgba(6, 19, 13, 0.90);
+    backdrop-filter: blur(4px);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    text-align: center;
+    gap: 12px;
+    z-index: 5;
+  }
+  .classic-overlay.active { display: flex; }
+  .classic-overlay h2 {
+    margin: 0;
+    font-family: 'Courier New', Consolas, monospace;
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    color: #8BFF62;
+    text-transform: uppercase;
+  }
+  .classic-overlay p {
+    margin: 0;
+    font-size: 13px;
+    color: #9CB9A0;
+  }
+  .classic-diff-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    width: 100%;
+    max-width: 310px;
+  }
+  .classic-diff-btn {
+    padding: 9px 6px;
+    border-radius: 10px;
+    border: 1px solid #1E5429;
+    background: #071C0B;
+    color: #9CB9A0;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    touch-action: manipulation;
+  }
+  .classic-diff-btn small { font-size: 10px; font-weight: 600; opacity: 0.85; }
+  .classic-diff-btn.active {
+    border-color: #39F078;
+    background: rgba(57, 240, 120, 0.16);
+    color: #8BFF62;
+    box-shadow: 0 0 12px rgba(57, 240, 120, 0.20);
+  }
+  .classic-new-record {
+    display: none;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(255, 207, 85, 0.16);
+    border: 1px solid #FFCF55;
+    color: #FFCF55;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+  }
+  .classic-overlay-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+    max-width: 280px;
+  }
+  .classic-ov-stat {
+    background: #071C0B;
+    border: 1px solid #1E5429;
+    border-radius: 10px;
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .classic-ov-stat span { font-size: 10px; color: #9CB9A0; text-transform: uppercase; letter-spacing: 0.06em; }
+  .classic-ov-stat b { font-size: 16px; color: #8BFF62; font-family: 'Courier New', Consolas, monospace; }
+  .classic-ov-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 300px;
+  }
+  .classic-ov-actions .classic-btn { flex: 1 1 120px; }
+
+  .classic-right-panel {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: stretch;
+    justify-content: space-between;
+  }
+  .classic-stat-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .classic-stat-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(18, 57, 26, 0.42);
+    border: 1px solid rgba(57, 240, 120, 0.16);
+    font-size: 12px;
+    color: #9CB9A0;
+  }
+  .classic-stat-row b {
+    font-family: 'Courier New', Consolas, monospace;
+    font-size: 14px;
+    color: #E8F7E9;
+  }
+  .classic-stat-row.highlight b { color: #FFCF55; }
+  .classic-stat-row.green b { color: #8BFF62; }
+
+  .classic-desktop-bottom {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 6px 12px;
+  }
+  .classic-dpad-inline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .classic-dir-btn {
+    width: 46px;
+    height: 42px;
+    border-radius: 10px;
+    border: 1px solid #266934;
+    background: #071C0B;
+    color: #8BFF62;
+    font-size: 17px;
+    font-weight: 900;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+  }
+  .classic-dir-btn:hover { border-color: #39F078; background: #12391A; }
+  .classic-dir-btn:active { transform: scale(0.92); background: #39F078; color: #06130D; }
+
+  .classic-mobile-top, .classic-mobile-bottom { display: none; }
+
+  /* Mobile Portrait Classic Layout */
+  @media (max-width: 959px) {
+    #classic-screen {
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    }
+    .classic-shell {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .classic-left-panel, .classic-right-panel, .classic-desktop-bottom, .classic-center-header {
+      display: none !important;
+    }
+    .classic-mobile-top {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .classic-mobile-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .classic-mobile-bar .classic-title { font-size: 15px; letter-spacing: 0.06em; }
+    .classic-mobile-icon-btn {
+      min-width: 40px;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid #266934;
+      background: #071C0B;
+      color: #E8F7E9;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .classic-mobile-scores {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .classic-mobile-scores .classic-pill { padding: 4px 10px; font-size: 12px; }
+    .classic-center-col {
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      justify-content: center;
+    }
+    .classic-mobile-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 420px;
+      gap: 10px;
+      flex-shrink: 0;
+      padding: 2px 4px;
+    }
+    .classic-dpad-cross {
+      display: grid;
+      grid-template-columns: repeat(3, 56px);
+      grid-template-rows: repeat(3, 46px);
+      gap: 4px;
+    }
+    .classic-dpad-cross .classic-dir-btn {
+      width: 56px;
+      height: 46px;
+      font-size: 20px;
+      border-radius: 12px;
+      border-color: #2E7D3F;
+      background: rgba(7, 28, 11, 0.96);
+    }
+    .classic-dpad-up { grid-column: 2; grid-row: 1; }
+    .classic-dpad-left { grid-column: 1; grid-row: 2; }
+    .classic-dpad-right { grid-column: 3; grid-row: 2; }
+    .classic-dpad-down { grid-column: 2; grid-row: 3; }
+    .classic-mobile-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      max-width: 132px;
+    }
+    .classic-mobile-actions .classic-btn { min-height: 44px; font-size: 12px; padding: 8px 10px; }
+  }
+
+  /* Compact small phones (e.g. 320x700) */
+  @media (max-width: 360px), (max-height: 720px) and (max-width: 959px) {
+    .classic-dpad-cross {
+      grid-template-columns: repeat(3, 48px);
+      grid-template-rows: repeat(3, 40px);
+      gap: 3px;
+    }
+    .classic-dpad-cross .classic-dir-btn { width: 48px; height: 40px; font-size: 17px; }
+    .classic-mobile-actions .classic-btn { min-height: 38px; font-size: 11px; }
+    .classic-overlay h2 { font-size: 21px; }
+  }
+
+  /* Mobile Landscape (e.g. 844x390) */
+  @media (max-height: 540px) and (orientation: landscape) {
+    #classic-screen {
+      padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    }
+    .classic-left-panel, .classic-right-panel, .classic-desktop-bottom, .classic-center-header {
+      display: none !important;
+    }
+    .classic-shell {
+      display: grid;
+      grid-template-columns: minmax(150px, 210px) minmax(0, 1fr) auto;
+      grid-template-rows: 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+    .classic-mobile-top {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      width: 100%;
+      gap: 6px;
+      padding: 4px 0;
+    }
+    .classic-mobile-scores { flex-direction: column; align-items: stretch; }
+    .classic-center-col { height: 100%; }
+    .classic-mobile-bottom {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      width: auto;
+      gap: 8px;
+    }
+    .classic-dpad-cross {
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(3, 40px);
+      gap: 3px;
+    }
+    .classic-dpad-cross .classic-dir-btn { width: 46px; height: 40px; font-size: 16px; }
+    .classic-mobile-actions {
+      flex-direction: row;
+      max-width: none;
+      width: 100%;
+    }
+    .classic-mobile-actions .classic-btn { min-height: 36px; padding: 6px 8px; font-size: 11px; flex: 1; }
+  }
 </style>
 </head>
 <body>
@@ -2025,9 +2599,9 @@
   </div>
 
   <div id="ability-dock">
-    <button class="ability-btn" id="ghost-btn" type="button" data-action="activate-ability" data-arg="ghost">👻 Ghost<br><small>1</small></button>
-    <button class="ability-btn" id="magnet-btn" type="button" data-action="activate-ability" data-arg="magnet">🧲 Magnet<br><small>2</small></button>
-    <button class="ability-btn" id="dash-btn" type="button" data-action="activate-ability" data-arg="dash">⚡ Dash<br><small>3</small></button>
+    <button class="ability-btn" id="ghost-btn" type="button" data-action="activate-ability" data-arg="ghost">👻 Ghost<br><small>×1</small></button>
+    <button class="ability-btn" id="magnet-btn" type="button" data-action="activate-ability" data-arg="magnet">🧲 Magnet<br><small>×1</small></button>
+    <button class="ability-btn" id="dash-btn" type="button" data-action="activate-ability" data-arg="dash">⚡ Dash<br><small>×1</small></button>
   </div>
 </div>
 
@@ -2155,10 +2729,19 @@
       </div>
 
       <div class="panel menu-panel">
-        <div class="mode-cta-row">
-          <button class="play-btn" data-action="start-game">▶ PLAY ARENA</button>
-          <button class="levels-play-btn" type="button" data-action="open-screen" data-arg="levels">★ LEVELS (50)</button>
+        <div class="mode-cards-grid">
+          <button type="button" class="mode-select-card arena-card" data-action="start-game">
+            <span class="mode-card-badge">ARENA MODE</span>
+            <span class="mode-card-title">▶ PLAY ARENA</span>
+            <span class="mode-card-desc">Survive, fight AI snakes, collect power-ups, and grow.</span>
+          </button>
+          <button type="button" class="mode-select-card classic-card" data-action="open-classic-mode">
+            <span class="mode-card-badge">CLASSIC MODE</span>
+            <span class="mode-card-title">🐍 CLASSIC SNAKE</span>
+            <span class="mode-card-desc">The original Snake experience. Eat food, grow longer, and beat your record.</span>
+          </button>
         </div>
+        <button class="levels-play-btn" type="button" style="width:100%;min-height:46px;" data-action="open-screen" data-arg="levels">★ LEVELS CAMPAIGN (50)</button>
 
         <div>
           <span class="section-label">Difficulty &middot; Pace</span>
@@ -2353,6 +2936,7 @@
     <div>
       <h2>Mission Command</h2>
       <div class="skins-subtitle" id="missions-reset-timer">Daily &bull; Resets at local midnight</div>
+      <div class="skins-subtitle" id="missions-power-inventory" style="color:var(--accent-2);font-weight:700;margin-top:4px;">Powers: 👻 1 &bull; 🧲 1 &bull; ⚡ 1 (Earned from Missions &amp; Rewarded Ads)</div>
     </div>
     <button class="back-pill" type="button" data-action="close-subscreen">← Menu</button>
   </div>
@@ -2384,6 +2968,14 @@
       <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">Watch a short rewarded video to earn +75 Coins &amp; +40 XP anytime.</div>
     </div>
     <button type="button" class="ad-watch-btn" style="width:auto;flex:none;" data-action="watch-bonus-coins">▶ Watch Ad (+75 Coins)</button>
+  </div>
+  <div class="panel" id="rewards-power-refill-card" style="width:min(100%,1040px);display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left;flex-wrap:wrap;">
+    <div>
+      <div style="font-size:16px;font-weight:900;color:var(--accent-2);">⚡ Refill Arena Powers</div>
+      <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">Powers never refill automatically. Watch a short rewarded video to earn +2 Ghost, +2 Magnet &amp; +2 Dash charges (or earn them from Missions).</div>
+      <div id="rewards-power-inventory" style="font-size:12px;font-weight:800;color:var(--accent);margin-top:6px;">Owned: 👻 1 &bull; 🧲 1 &bull; ⚡ 1</div>
+    </div>
+    <button type="button" class="ad-watch-btn" id="rewards-power-refill-btn" style="width:auto;flex:none;" data-action="watch-power-refill">▶ Watch Ad (+2 Each Power)</button>
   </div>
   <div class="ad-banner-slot" id="banner-slot-rewards">
     <div><span class="ad-badge-pill">AdMob Banner</span> <span class="banner-status-text">Google Test Banner Ready</span></div>
@@ -2455,7 +3047,7 @@
       <li><b>Preserved (Optional):</b> Rewarded video buttons (Revive, 2x Coins, Bonus Chest, Skin Trial) remain available whenever you voluntarily choose to watch an ad.</li>
     </ul>
     <div style="padding:12px;border-radius:12px;background:rgba(7,11,22,0.65);border:1px solid var(--line);font-size:12px;color:var(--text-dim);line-height:1.45;" id="billing-architecture-note">
-      <b>Billing Info:</b> Managed through Google Play Billing (<code>com.muneeb.neonserpents.remove_ads</code>) when enabled on Google Play.
+      <b>Billing Info:</b> Managed through Google Play Billing (<code>com.muneebgulistan.slythox.remove_ads</code>) when enabled on Google Play.
     </div>
     <button type="button" class="play-btn" id="purchase-removeads-btn" data-action="attempt-remove-ads" style="font-size:14px;min-height:48px;">
       Check Google Play Billing Availability
@@ -2521,6 +3113,14 @@
         <div class="opt-group" style="grid-template-columns:repeat(2,1fr);">
           <button class="settings-option" data-ctrl="joystick" data-action="set-control-style" data-arg="joystick">Virtual Joystick</button>
           <button class="settings-option" data-ctrl="swipe" data-action="set-control-style" data-arg="swipe">Direct Drag / Swipe</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <span>Turn Sensitivity</span>
+        <div class="opt-group" style="grid-template-columns:repeat(3,1fr);">
+          <button class="settings-option" data-tsens="low" data-action="set-turn-sensitivity" data-arg="low">Low</button>
+          <button class="settings-option active" data-tsens="normal" data-action="set-turn-sensitivity" data-arg="normal">Normal</button>
+          <button class="settings-option" data-tsens="high" data-action="set-turn-sensitivity" data-arg="high">High</button>
         </div>
       </div>
       <div class="settings-row">
@@ -2594,8 +3194,10 @@
     <span class="rarity-badge rarity-uncommon">ARENA PAUSED</span>
     <h2>PAUSED</h2>
     <p>Catch your breath. The Neon Abyss awaits.</p>
+    <div id="pause-power-inventory" style="font-size:12px;font-weight:800;color:var(--accent-2);margin-bottom:8px;">Powers: 👻 1 &bull; 🧲 1 &bull; ⚡ 1</div>
     <div class="modal-actions">
       <button type="button" class="play-btn" style="min-height:48px;font-size:16px;" data-action="toggle-pause">Resume Game</button>
+      <button type="button" class="ad-watch-btn" id="pause-power-refill-btn" data-action="watch-power-refill">▶ Watch Ad (+2 Each Power)</button>
       <button type="button" class="menu-secondary" data-action="go-home">Return to Main Menu</button>
     </div>
   </div>
@@ -2705,6 +3307,143 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;">
         <button type="button" class="play-btn" style="min-height:48px;font-size:15px;" data-action="restart-game">Play Again</button>
         <button type="button" class="menu-secondary" style="min-height:48px;" data-action="go-home">Main Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     CLASSIC SNAKE MODE (NOKIA 3310 INSPIRED)
+     ============================================================ -->
+<div id="classic-screen" role="region" aria-label="Classic Snake Mode">
+  <div class="classic-shell">
+    <!-- Mobile Top Header -->
+    <div class="classic-mobile-top">
+      <div class="classic-mobile-bar">
+        <button type="button" class="classic-mobile-icon-btn" data-action="classic-back-to-menu" aria-label="Back to mode selection">←</button>
+        <span class="classic-title">CLASSIC SNAKE</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="classic-mobile-icon-btn" id="classic-mob-sound-btn" data-action="classic-toggle-sound" aria-label="Toggle classic sound">🔊</button>
+          <button type="button" class="classic-mobile-icon-btn" id="classic-mob-pause-btn" data-action="classic-toggle-pause" aria-label="Pause classic game">⏸</button>
+        </div>
+      </div>
+      <div class="classic-mobile-scores">
+        <div class="classic-pill">SCORE <b id="classic-mob-score">0</b></div>
+        <div class="classic-pill best">BEST <b id="classic-mob-best">0</b></div>
+        <div class="classic-pill">SPD <b id="classic-mob-speed">1.0x</b></div>
+      </div>
+    </div>
+
+    <!-- Desktop Left Panel -->
+    <aside class="classic-panel classic-left-panel">
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="classic-logo">SLYTHOX</div>
+        <span class="classic-mode-pill">Classic Mode</span>
+        <p class="classic-desc">Pure Nokia 3310-inspired grid Snake. No AI, no power-ups — just sharp reflexes and endless arcade tension.</p>
+        <ul class="classic-feature-list">
+          <li>Simple Gameplay</li>
+          <li>Endless Fun</li>
+          <li>Beat Your High Score</li>
+        </ul>
+      </div>
+      <button type="button" class="classic-btn" data-action="classic-back-to-menu">← Back to Mode Selection</button>
+    </aside>
+
+    <!-- Center Game Board -->
+    <main class="classic-center-col">
+      <div class="classic-center-header">
+        <span class="classic-title">CLASSIC SNAKE</span>
+        <div class="classic-score-pills">
+          <div class="classic-pill">SCORE <b id="classic-score-val">0</b></div>
+          <div class="classic-pill best">BEST <b id="classic-best-val">0</b></div>
+        </div>
+      </div>
+
+      <div class="classic-board-wrap" id="classic-board-wrap">
+        <canvas id="classic-canvas" width="420" height="420"></canvas>
+
+        <!-- Start Screen Overlay -->
+        <div class="classic-overlay active" id="classic-start-overlay">
+          <h2>CLASSIC SNAKE</h2>
+          <p>Choose your speed and eat pixel fruit to grow.</p>
+          <div class="classic-diff-row" role="group" aria-label="Classic Difficulty">
+            <button type="button" class="classic-diff-btn" data-classic-diff="easy" data-action="classic-set-diff" data-arg="easy">EASY<small>Slower</small></button>
+            <button type="button" class="classic-diff-btn active" data-classic-diff="normal" data-action="classic-set-diff" data-arg="normal">NORMAL<small>Balanced</small></button>
+            <button type="button" class="classic-diff-btn" data-classic-diff="hard" data-action="classic-set-diff" data-arg="hard">HARD<small>Fast</small></button>
+          </div>
+          <div class="classic-pill best">BEST SCORE <b id="classic-start-best">0</b></div>
+          <div class="classic-ov-actions">
+            <button type="button" class="classic-btn primary" id="classic-play-btn" data-action="classic-start-play">▶ PLAY</button>
+          </div>
+        </div>
+
+        <!-- Pause Overlay -->
+        <div class="classic-overlay" id="classic-pause-overlay">
+          <h2>PAUSED</h2>
+          <p>Take a breather. Ready to continue?</p>
+          <div class="classic-ov-actions">
+            <button type="button" class="classic-btn primary" data-action="classic-resume">▶ Resume</button>
+            <button type="button" class="classic-btn" data-action="classic-restart">↻ Restart</button>
+            <button type="button" class="classic-btn cyan" data-action="classic-exit-to-classic-menu">← Classic Menu</button>
+          </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div class="classic-overlay" id="classic-gameover-overlay">
+          <h2>GAME OVER</h2>
+          <div class="classic-new-record" id="classic-new-record-badge">★ NEW RECORD!</div>
+          <div class="classic-overlay-stats">
+            <div class="classic-ov-stat"><span>Final Score</span><b id="classic-go-score">0</b></div>
+            <div class="classic-ov-stat"><span>Best Score</span><b id="classic-go-best" style="color:#FFCF55;">0</b></div>
+            <div class="classic-ov-stat"><span>Length</span><b id="classic-go-len">3</b></div>
+            <div class="classic-ov-stat"><span>Food Eaten</span><b id="classic-go-food">0</b></div>
+          </div>
+          <div class="classic-ov-actions">
+            <button type="button" class="classic-btn primary" data-action="classic-restart">▶ Play Again</button>
+            <button type="button" class="classic-btn" data-action="classic-exit-to-classic-menu">← Classic Menu</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Desktop Right Panel -->
+    <aside class="classic-panel classic-right-panel">
+      <div class="classic-stat-grid">
+        <div class="classic-stat-row highlight"><span>Best Score</span><b id="classic-rp-best">0</b></div>
+        <div class="classic-stat-row green"><span>Current Score</span><b id="classic-rp-score">0</b></div>
+        <div class="classic-stat-row"><span>Current Speed</span><b id="classic-rp-speed">1.0x</b></div>
+        <div class="classic-stat-row"><span>Longest Snake</span><b id="classic-rp-longest">3</b></div>
+        <div class="classic-stat-row"><span>Total Food Eaten</span><b id="classic-rp-total-food">0</b></div>
+        <div class="classic-stat-row"><span>Games Played</span><b id="classic-rp-games">0</b></div>
+        <div class="classic-stat-row"><span>Highest Difficulty</span><b id="classic-rp-highdiff">None</b></div>
+      </div>
+      <button type="button" class="classic-btn" id="classic-desk-sound-btn" data-action="classic-toggle-sound">🔊 Sound: ON</button>
+    </aside>
+
+    <!-- Desktop Bottom Controls -->
+    <footer class="classic-desktop-bottom">
+      <div class="classic-dpad-inline" aria-label="Directional Controls">
+        <button type="button" class="classic-dir-btn" data-classic-dir="left" aria-label="Left">◀</button>
+        <button type="button" class="classic-dir-btn" data-classic-dir="up" aria-label="Up">▲</button>
+        <button type="button" class="classic-dir-btn" data-classic-dir="down" aria-label="Down">▼</button>
+        <button type="button" class="classic-dir-btn" data-classic-dir="right" aria-label="Right">▶</button>
+      </div>
+      <button type="button" class="classic-btn" data-action="classic-toggle-pause">⏸ Pause (Space)</button>
+      <button type="button" class="classic-btn primary" data-action="classic-restart">↻ Play Again</button>
+      <button type="button" class="classic-btn" data-action="classic-back-to-menu">← Mode Select (Esc)</button>
+    </footer>
+
+    <!-- Mobile Bottom D-Pad & Actions -->
+    <div class="classic-mobile-bottom">
+      <div class="classic-dpad-cross" aria-label="Mobile D-Pad">
+        <button type="button" class="classic-dir-btn classic-dpad-up" data-classic-dir="up" aria-label="Up">▲</button>
+        <button type="button" class="classic-dir-btn classic-dpad-left" data-classic-dir="left" aria-label="Left">◀</button>
+        <button type="button" class="classic-dir-btn classic-dpad-right" data-classic-dir="right" aria-label="Right">▶</button>
+        <button type="button" class="classic-dir-btn classic-dpad-down" data-classic-dir="down" aria-label="Down">▼</button>
+      </div>
+      <div class="classic-mobile-actions">
+        <button type="button" class="classic-btn primary" id="classic-mob-playpause-btn" data-action="classic-mob-playpause">⏯ Pause</button>
+        <button type="button" class="classic-btn" data-action="classic-restart">↻ Restart</button>
       </div>
     </div>
   </div>

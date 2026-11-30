@@ -15,7 +15,56 @@ const SPEED_CONFIGS = {
   hard: 4.4
 };
 
-const TURN_RATE = 0.075;
+const TURN_RADIUS_BASE = GAME_CONFIG.TURN_RADIUS_BASE || 26;
+const TURN_RATE = SPEED_CONFIGS.medium / TURN_RADIUS_BASE;
+const PIVOT_TRIGGER_RAD = (100 * Math.PI) / 180;
+const PIVOT_RELEASE_RAD = (25 * Math.PI) / 180;
+const PIVOT_EASE_MS = 250;
+const TURN_SENSITIVITY_MAP = { low: 0.85, normal: 1.0, high: 1.2 };
+
+function getTurnRateForSpeed(speed) {
+  return Math.max(0.04, (speed || SPEED_CONFIGS.medium) / TURN_RADIUS_BASE);
+}
+
+function getTurnSensitivityMultiplier() {
+  const pref = profileData && profileData.settings ? profileData.settings.turnSensitivity : 'normal';
+  return TURN_SENSITIVITY_MAP[pref] || 1.0;
+}
+
+function updatePivotAssist(snake, diffRad, fullDeflection, now) {
+  if (!snake) return;
+  const isBoosting = Boolean(now < snake.dashUntil || (snake.speedBoostUntil && now < snake.speedBoostUntil));
+  if (isBoosting) {
+    snake.pivotAssistActive = false;
+    snake.pivotEaseUntil = 0;
+    snake.pivotSpeedMul = 1.0;
+    snake.pivotTurnMul = 1.0;
+    return;
+  }
+  const absDiff = Math.abs(diffRad);
+  if (!snake.pivotAssistActive) {
+    if (fullDeflection && absDiff > PIVOT_TRIGGER_RAD) {
+      snake.pivotAssistActive = true;
+      snake.pivotEaseUntil = 0;
+    }
+  } else if (absDiff <= PIVOT_RELEASE_RAD) {
+    snake.pivotAssistActive = false;
+    snake.pivotEaseUntil = now + PIVOT_EASE_MS;
+  }
+
+  if (snake.pivotAssistActive) {
+    snake.pivotSpeedMul = (snake.pivotSpeedMul || 1.0) + (0.60 - (snake.pivotSpeedMul || 1.0)) * 0.35;
+    snake.pivotTurnMul = (snake.pivotTurnMul || 1.0) + (1.80 - (snake.pivotTurnMul || 1.0)) * 0.35;
+  } else if (snake.pivotEaseUntil && now < snake.pivotEaseUntil) {
+    const t = Math.max(0, Math.min(1, 1 - (snake.pivotEaseUntil - now) / PIVOT_EASE_MS));
+    snake.pivotSpeedMul = 0.60 + (1.0 - 0.60) * t;
+    snake.pivotTurnMul = 1.80 + (1.0 - 1.80) * t;
+  } else {
+    snake.pivotSpeedMul = 1.0;
+    snake.pivotTurnMul = 1.0;
+    snake.pivotEaseUntil = 0;
+  }
+}
 const SEGMENT_SPACING = 6;
 const INITIAL_SEGMENTS = 22;
 const HEAD_RADIUS = 9;
@@ -166,7 +215,14 @@ const RARE_ORB_LIFETIME_MS = 25000;
 const RARE_ORB_TRAIL_MS = 6000;
 const DANGER_ZONE_RADIUS = 850;
 const DANGER_ZONE_SLOW = 0.78;
-const ABILITY_CONFIG = Object.freeze({ ghost: { duration: 3000, cooldown: 14000 }, magnet: { duration: 5000, cooldown: 12000 }, dash: { duration: 1000, cooldown: 8000 } });
+const ABILITY_CONFIG = Object.freeze({
+  ghost: { duration: 3000, icon: '👻', label: 'Ghost' },
+  magnet: { duration: 5000, icon: '🧲', label: 'Magnet' },
+  dash: { duration: 1000, icon: '⚡', label: 'Dash' }
+});
+const DEFAULT_ABILITY_CHARGES = Object.freeze({ ghost: 1, magnet: 1, dash: 1 });
+const MAX_ABILITY_CHARGES = 99;
+const MISSION_POWER_REWARDS = Object.freeze({ daily: 1, weekly: 3, elite: 5 });
 const TOUCH_DEAD_ZONE = 10;
 const TOUCH_MAX_TURN_RATE = 2.4;
 const BOT_SENSOR_ANGLES = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4];
@@ -468,6 +524,9 @@ function updateSettingsUI() {
     if (sensLabel) sensLabel.textContent = `${s.joystickSensitivity || 100}%`;
     for (const btn of settingsScreenEl.querySelectorAll('[data-jsize]')) {
       btn.classList.toggle('active', btn.dataset.jsize === (s.joystickSize || 'medium'));
+    }
+    for (const btn of settingsScreenEl.querySelectorAll('[data-tsens]')) {
+      btn.classList.toggle('active', btn.dataset.tsens === (s.turnSensitivity || 'normal'));
     }
     const lhBtn = document.getElementById('lefthand-toggle');
     if (lhBtn) {
@@ -855,7 +914,7 @@ function getSnakeHeadGrowthScale(len) {
 
 function getSnakeAgilityFactor(len) {
   const excess = Math.max(0, (len || INITIAL_SEGMENTS) - INITIAL_SEGMENTS);
-  return Math.max(0.76, 1.0 - 0.24 * (1 - Math.exp(-excess / 190)));
+  return Math.max(0.9, 1.0 - 0.10 * (1 - Math.exp(-excess / 190)));
 }
 
 function buildSpatialHash() {
@@ -1170,7 +1229,7 @@ const MISSION_POOL = [
   { id: 'kill_5', tier: 'daily', difficulty: 'Medium', rarity: 'rare', title: 'Coil Trapper', desc: 'Eliminate 5 rival snakes today', type: 'kills', target: 5, rewardCoins: 175, rewardXp: 120 },
   { id: 'len_120', tier: 'daily', difficulty: 'Medium', rarity: 'rare', title: 'Colossus', desc: 'Reach a snake length of 120 in a single run', type: 'max_length', target: 120, rewardCoins: 190, rewardXp: 130 },
   { id: 'powerup_3', tier: 'daily', difficulty: 'Easy', rarity: 'uncommon', title: 'Power Collector', desc: 'Pick up 3 map power-ups today', type: 'powerups', target: 3, rewardCoins: 150, rewardXp: 100 },
-  { id: 'dash_10', tier: 'daily', difficulty: 'Easy', rarity: 'common', title: 'High Voltage', desc: 'Activate the Dash ability 10 times today', type: 'dash', target: 10, rewardCoins: 135, rewardXp: 90 },
+  { id: 'dash_10', tier: 'daily', difficulty: 'Easy', rarity: 'common', title: 'High Voltage', desc: 'Activate the Dash ability 3 times today', type: 'dash', target: 3, rewardCoins: 135, rewardXp: 90 },
   { id: 'nodie_90', tier: 'daily', difficulty: 'Medium', rarity: 'uncommon', title: 'Untouchable', desc: 'Survive at least 90 seconds in one match', type: 'single_survive', target: 90, rewardCoins: 165, rewardXp: 110 },
   { id: 'king_1', tier: 'daily', difficulty: 'Hard', rarity: 'epic', title: 'Regicide', desc: 'Eliminate 1 crowned King Snake today', type: 'king_kills', target: 1, rewardCoins: 240, rewardXp: 160 },
   { id: 'matches_3', tier: 'daily', difficulty: 'Easy', rarity: 'common', title: 'Arena Regular', desc: 'Play 3 matches in any difficulty mode', type: 'matches', target: 3, rewardCoins: 140, rewardXp: 95 },
@@ -1295,6 +1354,7 @@ function createDefaultProfile() {
       controlStyle: 'joystick',
       joystickSensitivity: 100,
       joystickSize: 'medium',
+      turnSensitivity: 'normal',
       leftHanded: false
     },
     stats: {
@@ -1347,6 +1407,11 @@ function createDefaultProfile() {
     },
     eliteMissionsClaimed: {},
     achievementsClaimed: {},
+    abilityCharges: {
+      ghost: DEFAULT_ABILITY_CHARGES.ghost,
+      magnet: DEFAULT_ABILITY_CHARGES.magnet,
+      dash: DEFAULT_ABILITY_CHARGES.dash
+    },
     ads: {
       matchesSinceInterstitial: 0,
       lastInterstitialAt: 0
@@ -1452,6 +1517,7 @@ function migrateAndSanitizeProfile(parsed, def) {
   const rawWeeklyMissions = isPlainObject(parsed.weeklyMissions) ? parsed.weeklyMissions : {};
   const rawEliteClaimed = isPlainObject(parsed.eliteMissionsClaimed) ? parsed.eliteMissionsClaimed : {};
   const rawAchClaimed = isPlainObject(parsed.achievementsClaimed) ? parsed.achievementsClaimed : {};
+  const rawAbilityCharges = isPlainObject(parsed.abilityCharges) ? parsed.abilityCharges : {};
   const rawAds = isPlainObject(parsed.ads) ? parsed.ads : {};
 
   // Schema v1 / v2 migration support (known skin IDs only)
@@ -1545,6 +1611,7 @@ function migrateAndSanitizeProfile(parsed, def) {
       controlStyle: rawSettings.controlStyle === 'swipe' ? 'swipe' : 'joystick',
       joystickSensitivity: sanitizeBoundedInt(rawSettings.joystickSensitivity, 50, 160, 100),
       joystickSize: ['small', 'medium', 'large'].includes(rawSettings.joystickSize) ? rawSettings.joystickSize : 'medium',
+      turnSensitivity: ['low', 'normal', 'high'].includes(rawSettings.turnSensitivity) ? rawSettings.turnSensitivity : 'normal',
       leftHanded: Boolean(rawSettings.leftHanded)
     },
     stats: cleanStats,
@@ -1563,6 +1630,11 @@ function migrateAndSanitizeProfile(parsed, def) {
     },
     eliteMissionsClaimed: cleanEliteClaimed,
     achievementsClaimed: cleanAchClaimed,
+    abilityCharges: {
+      ghost: sanitizeBoundedInt(rawAbilityCharges.ghost, 0, MAX_ABILITY_CHARGES, def.abilityCharges.ghost),
+      magnet: sanitizeBoundedInt(rawAbilityCharges.magnet, 0, MAX_ABILITY_CHARGES, def.abilityCharges.magnet),
+      dash: sanitizeBoundedInt(rawAbilityCharges.dash, 0, MAX_ABILITY_CHARGES, def.abilityCharges.dash)
+    },
     ads: {
       matchesSinceInterstitial: sanitizeBoundedInt(rawAds.matchesSinceInterstitial, 0, 1000, 0),
       lastInterstitialAt: sanitizeBoundedInt(rawAds.lastInterstitialAt, 0, Date.now() + 60000, 0),
@@ -1871,6 +1943,81 @@ function recordMissionProgress(type, value, isAbsoluteMax = false) {
   }
 }
 
+function ensureAbilityChargesObject() {
+  if (!profileData) return { ghost: 0, magnet: 0, dash: 0 };
+  if (!isPlainObject(profileData.abilityCharges)) {
+    profileData.abilityCharges = {
+      ghost: DEFAULT_ABILITY_CHARGES.ghost,
+      magnet: DEFAULT_ABILITY_CHARGES.magnet,
+      dash: DEFAULT_ABILITY_CHARGES.dash
+    };
+  }
+  return profileData.abilityCharges;
+}
+
+function getAbilityCharges(name) {
+  if (!ABILITY_CONFIG[name]) return 0;
+  const charges = ensureAbilityChargesObject();
+  return sanitizeBoundedInt(charges[name], 0, MAX_ABILITY_CHARGES, 0);
+}
+
+function addAbilityCharges(bundle) {
+  if (!isPlainObject(bundle)) return;
+  const charges = ensureAbilityChargesObject();
+  for (const name of Object.keys(ABILITY_CONFIG)) {
+    const delta = Number(bundle[name] || 0);
+    if (Number.isFinite(delta) && delta > 0) {
+      charges[name] = sanitizeBoundedInt((charges[name] || 0) + Math.round(delta), 0, MAX_ABILITY_CHARGES, 0);
+    }
+  }
+  saveProfileData();
+  refreshAbilityChargeUI();
+}
+
+function consumeAbilityCharge(name) {
+  if (!ABILITY_CONFIG[name]) return false;
+  const charges = ensureAbilityChargesObject();
+  const current = sanitizeBoundedInt(charges[name], 0, MAX_ABILITY_CHARGES, 0);
+  if (current <= 0) return false;
+  charges[name] = current - 1;
+  // Save immediately so force-closing the app mid-match cannot restore spent charges
+  saveProfileData();
+  refreshAbilityChargeUI();
+  return true;
+}
+
+function refreshAbilityChargeUI() {
+  const g = getAbilityCharges('ghost');
+  const m = getAbilityCharges('magnet');
+  const d = getAbilityCharges('dash');
+  const summary = `👻 ${g} • 🧲 ${m} • ⚡ ${d}`;
+
+  const missionsInv = document.getElementById('missions-power-inventory');
+  if (missionsInv) {
+    missionsInv.textContent = AdManager.isWebAdsDisabled()
+      ? `Powers: ${summary} (Earned from Missions)`
+      : `Powers: ${summary} (Earned from Missions & Rewarded Ads)`;
+  }
+
+  const rewardsInv = document.getElementById('rewards-power-inventory');
+  if (rewardsInv) rewardsInv.textContent = `Owned: ${summary}`;
+
+  const pauseInv = document.getElementById('pause-power-inventory');
+  const pauseRefillBtn = document.getElementById('pause-power-refill-btn');
+  const isArenaPause = gameMode === 'arena';
+  if (pauseInv) {
+    pauseInv.style.display = isArenaPause ? 'block' : 'none';
+    pauseInv.textContent = `Powers: ${summary}`;
+  }
+  if (pauseRefillBtn) {
+    pauseRefillBtn.style.display = (isArenaPause && !AdManager.isWebAdsDisabled()) ? 'inline-flex' : 'none';
+  }
+
+  if (typeof updateAbilityButtons === 'function' && isGameRunning && gameMode === 'arena') {
+    updateAbilityButtons(performance.now());
+  }
+}
+
 function claimMissionReward(missionId, tier = 'daily') {
   ensureDailyMissionsForToday();
   ensureWeeklyMissionsForWeek();
@@ -1884,7 +2031,9 @@ function claimMissionReward(missionId, tier = 'daily') {
     profileData.stats.eliteMissionsCompleted = (profileData.stats.eliteMissionsCompleted || 0) + 1;
     addCoins(def.rewardCoins, false);
     addXp(def.rewardXp);
-    const items = [`+${def.rewardCoins} Coins`, `+${def.rewardXp} XP`];
+    const pwrAmt = MISSION_POWER_REWARDS.elite;
+    addAbilityCharges({ ghost: pwrAmt, magnet: pwrAmt, dash: pwrAmt });
+    const items = [`+${def.rewardCoins} Coins`, `+${def.rewardXp} XP`, `⚡ +${pwrAmt} Each Power (👻🧲⚡)`];
     if (def.bonusSkinId && !unlockedSkinIds.has(def.bonusSkinId)) {
       unlockedSkinIds.add(def.bonusSkinId);
       persistUnlockedSkins();
@@ -1925,6 +2074,8 @@ function claimMissionReward(missionId, tier = 'daily') {
   }
   addCoins(def.rewardCoins, false);
   addXp(def.rewardXp);
+  const pwrAmt = isWeekly ? MISSION_POWER_REWARDS.weekly : MISSION_POWER_REWARDS.daily;
+  addAbilityCharges({ ghost: pwrAmt, magnet: pwrAmt, dash: pwrAmt });
   checkSkinUnlocks();
   saveProfileData();
   renderMissionsScreen();
@@ -1934,7 +2085,7 @@ function claimMissionReward(missionId, tier = 'daily') {
     typeLabel: isWeekly ? 'WEEKLY MISSION COMPLETE' : 'DAILY MISSION COMPLETE',
     title: def.title,
     subtitle: def.desc,
-    items: [`+${def.rewardCoins} Coins`, `+${def.rewardXp} XP`],
+    items: [`+${def.rewardCoins} Coins`, `+${def.rewardXp} XP`, `⚡ +${pwrAmt} Each Power (👻🧲⚡)`],
     accentColor: isWeekly ? '#A855F7' : '#00D9FF'
   });
 }
@@ -2186,7 +2337,8 @@ const AdManager = {
           const validStatuses = ['UNKNOWN', 'REQUIRED', 'NOT_REQUIRED', 'OBTAINED'];
           this.consentStatus = validStatuses.includes(parsed.status) ? parsed.status : 'UNKNOWN';
           this.canRequestAds = Boolean(parsed.canRequestAds);
-          this.nonPersonalizedAds = parsed.nonPersonalizedAds !== false;
+          // Families Policy (Mixed Audience / Children under 13): strictly non-personalized ads only
+          this.nonPersonalizedAds = true;
           this.privacyOptionsRequired = Boolean(parsed.privacyOptionsRequired);
           return true;
         }
@@ -2194,29 +2346,30 @@ const AdManager = {
     } catch (_) {}
     if (profileData && profileData.ads && profileData.ads.consentStatus && profileData.ads.consentStatus !== 'UNKNOWN') {
       this.consentStatus = profileData.ads.consentStatus;
-      this.nonPersonalizedAds = !profileData.ads.personalizedAds;
+      this.nonPersonalizedAds = true;
       this.canRequestAds = true;
       return true;
     }
     return false;
   },
-  saveConsentState(status, canRequest, npa, privacyOptionsReq) {
+  saveConsentState(status, canRequest, _npa, privacyOptionsReq) {
     const validStatuses = ['UNKNOWN', 'REQUIRED', 'NOT_REQUIRED', 'OBTAINED'];
     this.consentStatus = validStatuses.includes(status) ? status : 'UNKNOWN';
     this.canRequestAds = Boolean(canRequest);
-    this.nonPersonalizedAds = Boolean(npa);
+    // Always enforce Non-Personalized Ads for Google Play Families Policy compliance
+    this.nonPersonalizedAds = true;
     this.privacyOptionsRequired = Boolean(privacyOptionsReq);
     const payload = {
       status: this.consentStatus,
       canRequestAds: this.canRequestAds,
-      nonPersonalizedAds: this.nonPersonalizedAds,
+      nonPersonalizedAds: true,
       privacyOptionsRequired: this.privacyOptionsRequired,
       updatedAt: Date.now()
     };
     safeStorageSet(AD_CONSENT_STORAGE_KEY, JSON.stringify(payload));
     if (profileData && profileData.ads) {
       profileData.ads.consentStatus = this.consentStatus;
-      profileData.ads.personalizedAds = !this.nonPersonalizedAds;
+      profileData.ads.personalizedAds = false;
       profileData.ads.consentUpdatedAt = payload.updatedAt;
       saveProfileData();
     }
@@ -2281,6 +2434,15 @@ const AdManager = {
       const descEl = bonusChestBtn.parentElement && bonusChestBtn.parentElement.querySelector('div > div:nth-child(2)');
       if (descEl) descEl.textContent = 'Claim a free bonus chest (+75 Coins & +40 XP) anytime.';
     }
+    const powerRefillBtn = document.getElementById('rewards-power-refill-btn');
+    if (powerRefillBtn) powerRefillBtn.style.display = 'none';
+    const powerRefillCard = document.getElementById('rewards-power-refill-card');
+    if (powerRefillCard) {
+      const descEl = powerRefillCard.querySelector('div > div:nth-child(2)');
+      if (descEl) descEl.textContent = 'Powers never refill automatically. Complete Daily, Weekly, and Elite Missions to earn more Ghost, Magnet & Dash charges.';
+    }
+    const pausePowerRefillBtn = document.getElementById('pause-power-refill-btn');
+    if (pausePowerRefillBtn) pausePowerRefillBtn.style.display = 'none';
   },
   getNativePlugin() {
     return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob) || window.AdMob || null;
@@ -2326,17 +2488,16 @@ const AdManager = {
     } catch (_) {}
   },
   async handleConsentFlow(plugin) {
-    // Load any previously saved consent state first, but do not allow new personalized requests until UMP verifies
+    // Load any previously saved consent state first; strictly enforce child-directed / NPA mode for Families Policy
     this.loadSavedConsentState();
     this.canRequestAds = false;
     if (!plugin || typeof plugin.requestConsentInfo !== 'function') {
-      // Non-native fallback: default to non-personalized ads only
-      this.saveConsentState(this.consentStatus === 'OBTAINED' ? 'OBTAINED' : 'NOT_REQUIRED', true, this.nonPersonalizedAds, false);
+      this.saveConsentState(this.consentStatus === 'OBTAINED' ? 'OBTAINED' : 'NOT_REQUIRED', true, true, false);
       return;
     }
     try {
       const info = await plugin.requestConsentInfo({
-        tagForUnderAgeOfConsent: false
+        tagForUnderAgeOfConsent: true
       });
       let finalInfo = info || {};
 
@@ -2350,12 +2511,9 @@ const AdManager = {
         ? finalInfo.canRequestAds
         : (status === 'OBTAINED' || status === 'NOT_REQUIRED');
       const privReq = finalInfo.privacyOptionsRequirementStatus === 'REQUIRED';
-      // Never request personalized ads unless consent status is OBTAINED or NOT_REQUIRED and user hasn't opted into NPA
-      const userChoseNpa = profileData && profileData.ads && profileData.ads.personalizedAds === false && profileData.ads.consentUpdatedAt > 0;
-      const npa = (status !== 'OBTAINED' && status !== 'NOT_REQUIRED') || Boolean(userChoseNpa);
-      this.saveConsentState(status, canReq, npa, privReq);
+      this.saveConsentState(status, canReq, true, privReq);
     } catch (_) {
-      // If UMP check fails (offline or no UMP form configured), fall back to non-personalized ads only (npa: true)
+      // Fall back to strictly non-personalized contextual ads (npa: true)
       this.saveConsentState('UNKNOWN', true, true, false);
     }
   },
@@ -2365,46 +2523,24 @@ const AdManager = {
       try {
         await plugin.showPrivacyOptionsForm();
         if (typeof plugin.requestConsentInfo === 'function') {
-          const updated = await plugin.requestConsentInfo({ tagForUnderAgeOfConsent: false });
+          const updated = await plugin.requestConsentInfo({ tagForUnderAgeOfConsent: true });
           if (updated) {
             const status = typeof updated.status === 'string' ? updated.status : this.consentStatus;
             const canReq = typeof updated.canRequestAds === 'boolean' ? updated.canRequestAds : true;
             const privReq = updated.privacyOptionsRequirementStatus === 'REQUIRED';
-            const npa = status !== 'OBTAINED' && status !== 'NOT_REQUIRED';
-            this.saveConsentState(status, canReq, npa, privReq);
+            this.saveConsentState(status, canReq, true, privReq);
           }
         }
-        showGlobalToast('Ad consent preferences saved.');
+        showGlobalToast('Ad privacy settings saved.');
         return;
       } catch (_) {}
     }
 
-    const currentModeText = this.nonPersonalizedAds
-      ? 'Non-Personalized Ads Only (NPA)'
-      : 'Personalized Ads Enabled';
     showConfirmModal(
-      'Ad Consent Preferences',
-      `Current Setting: ${currentModeText}. Choose whether Google AdMob may serve personalized ads or strictly non-personalized contextual ads on this device. Your preference is saved locally.`,
+      'Family-Safe Ad Settings',
+      'Slythox is configured for Google Play Families compliance: personalized ads and Advertising ID tracking are permanently disabled, and all ads are strictly Non-Personalized and rated General (G).',
       [
-        {
-          label: 'Use Non-Personalized Ads Only',
-          primary: this.nonPersonalizedAds,
-          onClick: () => {
-            closeConfirmModal();
-            this.saveConsentState('OBTAINED', true, true, this.privacyOptionsRequired);
-            showGlobalToast('Saved: Non-Personalized Ads Only');
-          }
-        },
-        {
-          label: 'Allow Personalized Ads',
-          primary: !this.nonPersonalizedAds,
-          onClick: () => {
-            closeConfirmModal();
-            this.saveConsentState('OBTAINED', true, false, this.privacyOptionsRequired);
-            showGlobalToast('Saved: Personalized Ads Enabled');
-          }
-        },
-        { label: 'Close', primary: false, onClick: closeConfirmModal }
+        { label: 'OK', primary: true, onClick: closeConfirmModal }
       ]
     );
   },
@@ -2428,8 +2564,8 @@ const AdManager = {
       try {
         await plugin.initialize({
           initializeForTesting: this.isTestingMode(),
-          tagForChildDirectedTreatment: false,
-          tagForUnderAgeOfConsent: false,
+          tagForChildDirectedTreatment: true,
+          tagForUnderAgeOfConsent: true,
           maxAdContentRating: 'General'
         });
         this.sdkReady = true;
@@ -3416,12 +3552,14 @@ function renderMissionsScreen() {
         </div>
         <div class="mission-reward-col">
           <span class="reward-tag">+${def.rewardCoins}c &bull; +${def.rewardXp} XP</span>
+          <span class="reward-bonus-tag">⚡ +${MISSION_POWER_REWARDS.elite} Each Power</span>
           ${bonusSkin ? `<span class="reward-bonus-tag">🐍 ${bonusSkin.name}</span>` : ''}
           ${def.bonusTitle ? `<span class="reward-bonus-tag">👑 ${def.bonusTitle}</span>` : ''}
           <button type="button" class="claim-btn" ${(!done || claimed) ? 'disabled' : ''} data-action="claim-mission" data-arg="${def.id}" data-tier="elite">${btnLabel}</button>
         </div>
       </div>`;
     }).join('');
+    refreshAbilityChargeUI();
     return;
   }
 
@@ -3430,6 +3568,7 @@ function renderMissionsScreen() {
   const pool = isWeekly ? WEEKLY_MISSION_POOL : MISSION_POOL;
   const tierClass = isWeekly ? 'tier-weekly' : 'tier-daily';
   const typeIcons = { food: '🍎', kills: '⚔️', survive: '⏱️', single_survive: '🛡', matches: '🎮', dash: '⚡', max_length: '🐍', king_kills: '👑', powerups: '💎', top3_matches: '🏆', dailies_claimed: '📆' };
+  const tierPwrAmt = isWeekly ? MISSION_POWER_REWARDS.weekly : MISSION_POWER_REWARDS.daily;
 
   listEl.innerHTML = items.map(item => {
     const def = pool.find(m => m.id === item.id);
@@ -3454,10 +3593,12 @@ function renderMissionsScreen() {
       </div>
       <div class="mission-reward-col">
         <span class="reward-tag">+${def.rewardCoins}c &bull; +${def.rewardXp} XP</span>
+        <span class="reward-bonus-tag">⚡ +${tierPwrAmt} Each Power</span>
         <button type="button" class="claim-btn" ${(!done || item.claimed) ? 'disabled' : ''} data-action="claim-mission" data-arg="${def.id}" data-tier="${isWeekly ? 'weekly' : 'daily'}">${btnLabel}</button>
       </div>
     </div>`;
   }).join('');
+  refreshAbilityChargeUI();
 }
 
 function renderDailyRewardsScreen() {
@@ -3490,6 +3631,7 @@ function renderDailyRewardsScreen() {
       ${actionHtml}
     </div>`;
   }).join('');
+  refreshAbilityChargeUI();
 }
 
 function setAchievementCategory(cat) {
@@ -3632,7 +3774,7 @@ function attemptRemoveAdsPurchase() {
   if (!billingPlugin) {
     showConfirmModal(
       'Google Play Billing Setup Required',
-      'In-App Purchases require a signed Google Play build with Google Play Billing configured for product ID "com.muneeb.neonserpents.remove_ads". No fake purchase has been charged.',
+      'In-App Purchases require a signed Google Play build with Google Play Billing configured for product ID "com.muneebgulistan.slythox.remove_ads". No fake purchase has been charged.',
       [{ label: 'Understood', primary: true, onClick: closeConfirmModal }]
     );
     return;
@@ -3660,6 +3802,126 @@ function watchRewardedBonusCoins() {
   });
 }
 
+let abilityRefillPausedGame = false;
+
+function resumeFromAbilityRefillPause() {
+  if (!abilityRefillPausedGame) return;
+  abilityRefillPausedGame = false;
+  if (isGameRunning && isPaused && !isGameOver) {
+    const pauseDelta = performance.now() - pauseStartTime;
+    shiftActiveTimersByPauseDuration(pauseDelta);
+    isPaused = false;
+    lastLoopFrameTime = performance.now();
+    fixedStepAccumulator = 0;
+    if (canvas) canvas.style.pointerEvents = 'auto';
+    CrazyGamesBridge.gameplayStart();
+    updateAbilityButtons(performance.now());
+    ensureGameLoop();
+  }
+}
+
+function closeAbilityRefillModalAndResume() {
+  const modal = document.getElementById('confirm-modal');
+  if (modal) modal.style.display = 'none';
+  resumeFromAbilityRefillPause();
+}
+
+function watchRewardedPowerPack(singleAbility = null, onComplete = null) {
+  if (AdManager.isWebAdsDisabled()) {
+    if (typeof onComplete === 'function') onComplete(false);
+    return;
+  }
+  const singleCfg = singleAbility && ABILITY_CONFIG[singleAbility] ? ABILITY_CONFIG[singleAbility] : null;
+  const placement = singleCfg
+    ? `Power Refill (+2 ${singleCfg.label})`
+    : 'Power Pack (+2 Ghost, +2 Magnet, +2 Dash)';
+  AdManager.showRewardedAd({
+    placement,
+    onReward: () => {
+      if (singleCfg) {
+        addAbilityCharges({ [singleAbility]: 2 });
+        if (typeof onComplete === 'function') {
+          onComplete(true);
+        }
+        showIngameQuestToast('POWER REFILLED', `${singleCfg.icon} +2 ${singleCfg.label} charges added!`);
+      } else {
+        addAbilityCharges({ ghost: 2, magnet: 2, dash: 2 });
+        renderDailyRewardsScreen();
+        if (typeof onComplete === 'function') {
+          onComplete(true);
+        }
+        if (isGameRunning && isPaused && !isGameOver) {
+          showGlobalToast('⚡ +2 Ghost, +2 Magnet & +2 Dash added!');
+        } else {
+          showRewardRevealModal({
+            icon: '⚡',
+            typeLabel: 'POWER PACK REFILLED',
+            title: 'Arena Powers Restocked',
+            subtitle: 'Use them wisely — powers carry over across matches and never auto-refill.',
+            items: ['+2 👻 Ghost', '+2 🧲 Magnet', '+2 ⚡ Dash'],
+            accentColor: '#00D9FF'
+          });
+        }
+      }
+    },
+    onDismiss: () => {
+      if (typeof onComplete === 'function') onComplete(false);
+    }
+  });
+}
+
+function promptRefillAbilityDuringMatch(name) {
+  const ability = ABILITY_CONFIG[name];
+  if (!ability || !isGameRunning || isPaused || isGameOver || !player.alive) return;
+
+  // Pause the match cleanly so the player is safe and AdMob never interrupts unpaused gameplay
+  isPaused = true;
+  abilityRefillPausedGame = true;
+  pauseStartTime = performance.now();
+  resetActiveControls();
+  stopGameLoop();
+  if (canvas) canvas.style.pointerEvents = 'none';
+  CrazyGamesBridge.gameplayStop();
+  updateAbilityButtons(pauseStartTime);
+
+  if (AdManager.isWebAdsDisabled()) {
+    showConfirmModal(
+      `Out of ${ability.label} Charges`,
+      `You have 0 ${ability.icon} ${ability.label} charges left. Powers do not refill automatically — complete Daily, Weekly, or Elite Missions to earn more!`,
+      [
+        { label: 'Resume Match', primary: true, onClick: closeAbilityRefillModalAndResume }
+      ]
+    );
+    return;
+  }
+
+  showConfirmModal(
+    `Out of ${ability.label} Charges`,
+    `You have 0 ${ability.icon} ${ability.label} charges left. Powers do not refill automatically — watch a short rewarded ad for +2 ${ability.label} charges now, or earn more from Missions!`,
+    [
+      {
+        label: `▶ Watch Ad (+2 ${ability.label})`,
+        primary: true,
+        onClick: () => {
+          const modal = document.getElementById('confirm-modal');
+          if (modal) modal.style.display = 'none';
+          watchRewardedPowerPack(name, () => {
+            const m = document.getElementById('confirm-modal');
+            if (!m || m.style.display !== 'flex') {
+              resumeFromAbilityRefillPause();
+            }
+          });
+        }
+      },
+      {
+        label: 'Resume Match',
+        primary: false,
+        onClick: closeAbilityRefillModalAndResume
+      }
+    ]
+  );
+}
+
 function showConfirmModal(title, bodyText, buttons) {
   const modal = document.getElementById('confirm-modal');
   const titleEl = document.getElementById('confirm-modal-title');
@@ -3685,6 +3947,9 @@ function showConfirmModal(title, bodyText, buttons) {
 function closeConfirmModal() {
   const modal = document.getElementById('confirm-modal');
   if (modal) modal.style.display = 'none';
+  if (abilityRefillPausedGame && !AdManager.adInProgress) {
+    resumeFromAbilityRefillPause();
+  }
 }
 
 function promptDeleteMyData() {
@@ -3955,6 +4220,12 @@ function setJoystickSensitivity(val) {
 function setJoystickSize(size) {
   profileData.settings.joystickSize = ['small', 'medium', 'large'].includes(size) ? size : 'medium';
   applyControlSettingsToDOM();
+  saveProfileData();
+  updateSettingsUI();
+}
+
+function setTurnSensitivity(val) {
+  profileData.settings.turnSensitivity = ['low', 'normal', 'high'].includes(val) ? val : 'normal';
   saveProfileData();
   updateSettingsUI();
 }
@@ -5135,8 +5406,10 @@ function updateBotAI(bot) {
   }
 
   const finalDiff = angleDifference(bot.angle, bot.targetAngle);
+  bot.turnRate = getTurnRateForSpeed(bot.speed);
+  updatePivotAssist(bot, finalDiff, true, now);
   const agilityMul = getSnakeAgilityFactor(bot.length);
-  bot.angle += Math.sign(finalDiff) * Math.min(Math.abs(finalDiff), bot.turnRate * agilityMul);
+  bot.angle += Math.sign(finalDiff) * Math.min(Math.abs(finalDiff), bot.turnRate * agilityMul * (bot.pivotTurnMul || 1));
 }
 
 // ============================================================
@@ -5154,7 +5427,8 @@ function advanceSnake(snake) {
   const isSpeedBoosted = snake.speedBoostUntil && now < snake.speedBoostUntil;
   const speedBoostMul = isSpeedBoosted ? (snake.speedBoostMultiplier || 1.6) : 1;
   const isDashing = now < snake.dashUntil;
-  const speedScale = (inDangerZone ? DANGER_ZONE_SLOW : 1) * (isDashing ? 1.85 : 1) * speedBoostMul;
+  const pivotSpeedMul = snake.pivotSpeedMul || 1.0;
+  const speedScale = (inDangerZone ? DANGER_ZONE_SLOW : 1) * (isDashing ? 1.85 : 1) * speedBoostMul * pivotSpeedMul;
   const moveX = Math.cos(snake.angle) * snake.speed * speedScale;
   const moveY = Math.sin(snake.angle) * snake.speed * speedScale;
   snake.prevX = snake.x;
@@ -5426,13 +5700,27 @@ function isKingSnake(snake) {
   return snake === getKingSnake();
 }
 
-function activateAbility(name) {
+function activateAbility(name, fromUserTap = false) {
   if (!isGameRunning || isPaused || isGameOver || !player.alive) return;
   const now = performance.now();
-  if (now < player.abilityReadyAt[name]) return;
   const ability = ABILITY_CONFIG[name];
   if (!ability) return;
-  player.abilityReadyAt[name] = now + ability.cooldown;
+  // Prevent wasting a second charge while the same ability is already active
+  if (now < player[`${name}Until`]) return;
+  if (getAbilityCharges(name) <= 0) {
+    if (fromUserTap) {
+      promptRefillAbilityDuringMatch(name);
+    } else {
+      showIngameQuestToast(
+        'NO CHARGES LEFT',
+        AdManager.isWebAdsDisabled()
+          ? `0 ${ability.label} charges — earn more from Missions!`
+          : `0 ${ability.label} charges — tap button to watch ad or complete Missions!`
+      );
+    }
+    return;
+  }
+  if (!consumeAbilityCharge(name)) return;
   player[`${name}Until`] = now + ability.duration;
   matchAbilitiesUsed++;
   triggerHaptic(18);
@@ -5465,15 +5753,24 @@ function activateAbility(name) {
 }
 
 function updateAbilityButtons(now = performance.now()) {
+  const noWebAds = AdManager.isWebAdsDisabled();
   for (const name of Object.keys(ABILITY_CONFIG)) {
     const button = document.getElementById(`${name}-btn`);
     if (!button) continue;
-    const remaining = Math.max(0, player.abilityReadyAt[name] - now);
+    const ability = ABILITY_CONFIG[name];
+    const charges = getAbilityCharges(name);
     const active = now < player[`${name}Until`];
-    const labels = { ghost: '👻 Ghost', magnet: '🧲 Magnet', dash: '⚡ Dash' };
-    button.classList.toggle('ready', remaining === 0);
-    button.disabled = remaining > 0 || !isGameRunning || isPaused || isGameOver;
-    button.innerHTML = `${labels[name]}<br><small>${active ? `${((player[`${name}Until`] - now) / 1000).toFixed(1)}s` : remaining ? `${Math.ceil(remaining / 1000)}s` : name === 'ghost' ? '1' : name === 'magnet' ? '2' : '3'}</small>`;
+    button.classList.toggle('ready', !active && charges > 0);
+    button.classList.toggle('active', active);
+    button.classList.toggle('empty', !active && charges <= 0);
+    // Keep empty buttons clickable during active play so player can tap to watch a rewarded ad
+    button.disabled = active || !isGameRunning || isPaused || isGameOver;
+    const subText = active
+      ? `${((player[`${name}Until`] - now) / 1000).toFixed(1)}s`
+      : charges > 0
+        ? `×${charges}`
+        : (noWebAds ? '0 • Missions' : '0 • +Ad');
+    button.innerHTML = `${ability.icon} ${ability.label}<br><small>${subText}</small>`;
   }
 }
 
@@ -6041,35 +6338,62 @@ function update(stepMs = FIXED_STEP_MS) {
 
   if (player.alive) {
     const playerAgility = getSnakeAgilityFactor(player.length);
-    const effectiveTurnRate = player.turnRate * playerAgility;
+    const turnSensMul = getTurnSensitivityMultiplier();
+    player.turnRate = getTurnRateForSpeed(player.speed);
+    const baseTurnRate = player.turnRate * playerAgility * turnSensMul;
     if (joystick.active) {
       if (joystick.hasDirection) {
         const sensMul = (profileData && profileData.settings ? (profileData.settings.joystickSensitivity || 100) : 100) / 100;
         const isSwipe = profileData && profileData.settings && profileData.settings.controlStyle === 'swipe';
+        const maxRadius = profileData && profileData.settings && profileData.settings.joystickSize === 'large' ? 46 : (profileData && profileData.settings && profileData.settings.joystickSize === 'small' ? 28 : 36);
+        const joyDist = Math.hypot(joystick.dx, joystick.dy);
+        const fullDeflection = isSwipe ? (joyDist >= 24) : (joyDist >= maxRadius * 0.82);
         player.targetAngle = Math.atan2(joystick.dy, joystick.dx);
         const diff = angleDifference(player.angle, player.targetAngle);
-        const maxTurn = (isSwipe ? TOUCH_MAX_TURN_RATE * 1.45 : TOUCH_MAX_TURN_RATE) * sensMul * playerAgility * frameSeconds;
+        updatePivotAssist(player, diff, fullDeflection, now);
+        const maxTurn = Math.max(baseTurnRate, (isSwipe ? TOUCH_MAX_TURN_RATE * 1.45 : TOUCH_MAX_TURN_RATE) * sensMul * playerAgility * frameSeconds) * turnSensMul * (player.pivotTurnMul || 1);
         player.angle += Math.sign(diff) * Math.min(Math.abs(diff), maxTurn);
       } else {
         player.targetAngle = player.angle;
+        updatePivotAssist(player, 0, false, now);
       }
     } else {
+      let fullDeflection = false;
+      let assistDiff = 0;
       if (keys.left) {
-        player.targetAngle -= effectiveTurnRate;
+        player.keyTurnHoldSteps = (player.keyTurnHoldSteps || 0) + 1;
+        fullDeflection = player.keyTurnHoldSteps >= 8;
+        assistDiff = fullDeflection ? Math.PI : baseTurnRate;
+        updatePivotAssist(player, assistDiff, fullDeflection, now);
+        const effectiveTurn = baseTurnRate * (player.pivotTurnMul || 1);
+        player.targetAngle -= effectiveTurn;
         mouse.active = false;
       } else if (keys.right) {
-        player.targetAngle += effectiveTurnRate;
+        player.keyTurnHoldSteps = (player.keyTurnHoldSteps || 0) + 1;
+        fullDeflection = player.keyTurnHoldSteps >= 8;
+        assistDiff = fullDeflection ? Math.PI : baseTurnRate;
+        updatePivotAssist(player, assistDiff, fullDeflection, now);
+        const effectiveTurn = baseTurnRate * (player.pivotTurnMul || 1);
+        player.targetAngle += effectiveTurn;
         mouse.active = false;
-      } else if (mouse.active) {
-        const target = screenToWorld(mouse.x, mouse.y);
-        const dx = toroidDelta(player.x, target.x, WORLD_WIDTH);
-        const dy = toroidDelta(player.y, target.y, WORLD_HEIGHT);
-        if (Math.hypot(dx, dy) > 15) {
-          player.targetAngle = Math.atan2(dy, dx);
+      } else {
+        player.keyTurnHoldSteps = 0;
+        if (mouse.active) {
+          const target = screenToWorld(mouse.x, mouse.y);
+          const dx = toroidDelta(player.x, target.x, WORLD_WIDTH);
+          const dy = toroidDelta(player.y, target.y, WORLD_HEIGHT);
+          const mDist = Math.hypot(dx, dy);
+          if (mDist > 15) {
+            player.targetAngle = Math.atan2(dy, dx);
+            fullDeflection = mDist > 40;
+          }
         }
+        assistDiff = angleDifference(player.angle, player.targetAngle);
+        updatePivotAssist(player, assistDiff, fullDeflection, now);
       }
       const diff = angleDifference(player.angle, player.targetAngle);
-      player.angle += Math.sign(diff) * Math.min(Math.abs(diff), effectiveTurnRate);
+      const effectiveTurn = baseTurnRate * (player.pivotTurnMul || 1);
+      player.angle += Math.sign(diff) * Math.min(Math.abs(diff), effectiveTurn);
     }
   }
 
@@ -6126,9 +6450,12 @@ function setDifficulty(diff) {
 
 function applyDifficultySpeeds() {
   const spd = getActiveSpeed();
+  const tr = getTurnRateForSpeed(spd);
   player.speed = spd;
+  player.turnRate = tr;
   for (const bot of bots) {
     bot.speed = spd;
+    bot.turnRate = tr;
   }
 }
 
@@ -6191,6 +6518,7 @@ function startGame() {
   lbEl.style.display = 'block';
   isGameRunning = true;
   isPaused = false;
+  abilityRefillPausedGame = false;
   isGameOver = false;
   totalPausedDuration = 0;
   revivePauseStartAt = 0;
@@ -6209,6 +6537,7 @@ function startGame() {
   scheduleNextPowerup();
   powerups.length = 0;
   applyDifficultySpeeds();
+  updateAbilityButtons(performance.now());
   CrazyGamesBridge.gameplayStart();
   if (typeof showInGameOnboardingIfNeeded === 'function') showInGameOnboardingIfNeeded();
   ensureGameLoop();
@@ -6223,6 +6552,7 @@ function goHome() {
   gameMode = 'arena';
   isGameRunning = false;
   isPaused = false;
+  abilityRefillPausedGame = false;
   isGameOver = false;
   rareOrb = null;
   powerups.length = 0;
@@ -6264,7 +6594,14 @@ window.handleAndroidBack = function () {
   }
   const confirmModal = document.getElementById('confirm-modal');
   if (confirmModal && confirmModal.style.display === 'flex') {
-    if (!AdManager.adInProgress) closeConfirmModal();
+    if (!AdManager.adInProgress) {
+      if (abilityRefillPausedGame) closeAbilityRefillModalAndResume();
+      else closeConfirmModal();
+    }
+    return true;
+  }
+  if (typeof ClassicMode !== 'undefined' && ClassicMode.active) {
+    ClassicMode.handleBack();
     return true;
   }
   const reviveModal = document.getElementById('revive-modal');
@@ -6289,6 +6626,10 @@ window.handleAndroidBack = function () {
 
 function togglePause() {
   if (!isGameRunning || isGameOver) return;
+  if (abilityRefillPausedGame) {
+    closeAbilityRefillModalAndResume();
+    return;
+  }
   isPaused = !isPaused;
   if (isPaused) {
     pauseStartTime = performance.now();
@@ -6297,6 +6638,7 @@ function togglePause() {
     if (canvas) canvas.style.pointerEvents = 'none';
     flushDeferredProfileSave(true);
     CrazyGamesBridge.gameplayStop();
+    refreshAbilityChargeUI();
     if (pauseOverlayEl) pauseOverlayEl.style.display = 'flex';
   } else {
     const pauseDelta = performance.now() - pauseStartTime;
@@ -6309,6 +6651,7 @@ function togglePause() {
     fixedStepAccumulator = 0;
     if (pauseOverlayEl) pauseOverlayEl.style.display = 'none';
     if (canvas) canvas.style.pointerEvents = 'auto';
+    if (gameMode === 'arena') updateAbilityButtons(performance.now());
     CrazyGamesBridge.gameplayStart();
     ensureGameLoop();
   }
@@ -6333,6 +6676,9 @@ function resetActiveControls() {
 
 window.onNativeAppPause = function () {
   resetActiveControls();
+  if (typeof ClassicMode !== 'undefined' && ClassicMode.active && ClassicMode.state === 'playing') {
+    ClassicMode.pause();
+  }
   if (isGameRunning && !isPaused && !isGameOver) togglePause();
   if (ambientGain && audioCtx) {
     try { ambientGain.gain.setValueAtTime(0, audioCtx.currentTime); } catch (_) {}
@@ -6410,7 +6756,7 @@ function initInput() {
       if (e.pointerType === 'touch' || e.pointerType === 'pen') {
         e.preventDefault();
         abBtn.dataset.lastTouchAt = String(performance.now());
-        activateAbility(abName);
+        activateAbility(abName, true);
       }
     });
     abBtn.addEventListener('click', (e) => {
@@ -6442,7 +6788,7 @@ function initInput() {
         openIngameSettings();
         break;
       case 'activate-ability':
-        activateAbility(arg);
+        activateAbility(arg, true);
         break;
       case 'toggle-lb-collapse':
         toggleLeaderboardCollapse();
@@ -6511,6 +6857,9 @@ function initInput() {
       case 'watch-bonus-coins':
         watchRewardedBonusCoins();
         break;
+      case 'watch-power-refill':
+        watchRewardedPowerPack();
+        break;
       case 'set-mission-tier':
         setMissionTier(arg);
         break;
@@ -6547,6 +6896,9 @@ function initInput() {
       case 'set-joystick-size':
         setJoystickSize(arg);
         break;
+      case 'set-turn-sensitivity':
+        setTurnSensitivity(arg);
+        break;
       case 'toggle-lefthanded':
         toggleLeftHanded();
         break;
@@ -6567,6 +6919,39 @@ function initInput() {
         break;
       case 'watch-double-coins':
         watchDoubleCoinsAd();
+        break;
+      case 'open-classic-mode':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.open();
+        break;
+      case 'classic-back-to-menu':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.requestExitToModeSelect();
+        break;
+      case 'classic-set-diff':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.setDifficulty(arg);
+        break;
+      case 'classic-start-play':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.startMatch();
+        break;
+      case 'classic-toggle-pause':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.togglePause();
+        break;
+      case 'classic-mob-playpause':
+        if (typeof ClassicMode !== 'undefined') {
+          if (ClassicMode.state === 'start' || ClassicMode.state === 'gameover') ClassicMode.startMatch();
+          else ClassicMode.togglePause();
+        }
+        break;
+      case 'classic-resume':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.resume();
+        break;
+      case 'classic-restart':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.startMatch();
+        break;
+      case 'classic-exit-to-classic-menu':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.showStartScreen();
+        break;
+      case 'classic-toggle-sound':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.toggleSound();
         break;
     }
   });
@@ -6596,6 +6981,10 @@ function initInput() {
   });
 
   window.addEventListener('keydown', (e) => {
+    if (typeof ClassicMode !== 'undefined' && ClassicMode.active) {
+      ClassicMode.handleKeyDown(e);
+      return;
+    }
     const code = e.code || '';
     const isPlaying = isGameRunning && !isGameOver;
     // Prevent iframe scroll on arrow keys & Space during gameplay (CrazyGames requirement)
@@ -6846,6 +7235,7 @@ function restartGame() {
   overlayEl.style.display = 'none';
   pauseOverlayEl.style.display = 'none';
   isPaused = false;
+  abilityRefillPausedGame = false;
   isGameRunning = true;
   isGameOver = false;
   for (let i = 0; i < particles.length; i++) {
@@ -6861,6 +7251,7 @@ function restartGame() {
   scheduleNextPowerup();
   powerups.length = 0;
   applyDifficultySpeeds();
+  updateAbilityButtons(performance.now());
   CrazyGamesBridge.gameplayStart();
   ensureGameLoop();
 }
@@ -10644,7 +11035,729 @@ window.addEventListener('DOMContentLoaded', () => {
   renderSkinMenu();
   refreshMenuHeaderUI();
   startMenuPreviewTicker();
+  if (typeof ClassicMode !== 'undefined') ClassicMode.init();
   AdManager.init().then(() => {
     CrazyGamesBridge.loadingStop();
   });
 });
+
+// ============================================================
+// §11  CLASSIC MODE (NOKIA 3310 INSPIRED)
+// ============================================================
+const ClassicMode = (() => {
+  const STORAGE_KEY = 'slythox_classic_v1';
+  const GRID_SIZE = 20;
+  const DIFF_CONFIG = {
+    easy:   { label: 'Easy',   baseMs: 185, minMs: 105, dropPerFood: 2.5 },
+    normal: { label: 'Normal', baseMs: 140, minMs: 72,  dropPerFood: 2.5 },
+    hard:   { label: 'Hard',   baseMs: 105, minMs: 54,  dropPerFood: 2.2 }
+  };
+  const DIRS = {
+    up:    { x: 0,  y: -1, opp: 'down' },
+    down:  { x: 0,  y: 1,  opp: 'up' },
+    left:  { x: -1, y: 0,  opp: 'right' },
+    right: { x: 1,  y: 0,  opp: 'left' }
+  };
+
+  let initialized = false;
+  let active = false;
+  let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
+  let rafId = 0;
+  let lastFrameAt = 0;
+  let stepAccumulator = 0;
+
+  let screenEl = null;
+  let canvasEl = null;
+  let cctx = null;
+  let cellPx = 21;
+
+  // Match state
+  let snake = [];
+  let dir = 'right';
+  let dirQueue = [];
+  let food = { x: 14, y: 10 };
+  let score = 0;
+  let foodThisMatch = 0;
+  let isNewRecordThisMatch = false;
+  let eatAnimTimer = 0;
+  let eatAnimPos = null;
+  let deathFlashTimer = 0;
+  let swipeStart = null;
+
+  // Persistent isolated save data
+  let records = {
+    bestScore: 0,
+    bestByDifficulty: { easy: 0, normal: 0, hard: 0 },
+    longestSnake: 3,
+    totalFoodEaten: 0,
+    totalGamesPlayed: 0,
+    highestDifficultyCompleted: 'None',
+    selectedDifficulty: 'normal',
+    soundEnabled: true
+  };
+
+  function loadRecords() {
+    try {
+      const raw = safeStorageGet(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          records.bestScore = Math.max(0, Math.floor(Number(parsed.bestScore) || 0));
+          const byDiff = parsed.bestByDifficulty || {};
+          records.bestByDifficulty = {
+            easy: Math.max(0, Math.floor(Number(byDiff.easy) || 0)),
+            normal: Math.max(0, Math.floor(Number(byDiff.normal) || 0)),
+            hard: Math.max(0, Math.floor(Number(byDiff.hard) || 0))
+          };
+          records.longestSnake = Math.max(3, Math.floor(Number(parsed.longestSnake) || 3));
+          records.totalFoodEaten = Math.max(0, Math.floor(Number(parsed.totalFoodEaten) || 0));
+          records.totalGamesPlayed = Math.max(0, Math.floor(Number(parsed.totalGamesPlayed) || 0));
+          if (['None', 'Easy', 'Normal', 'Hard'].includes(parsed.highestDifficultyCompleted)) {
+            records.highestDifficultyCompleted = parsed.highestDifficultyCompleted;
+          }
+          if (DIFF_CONFIG[parsed.selectedDifficulty]) {
+            records.selectedDifficulty = parsed.selectedDifficulty;
+          }
+          if (typeof parsed.soundEnabled === 'boolean') {
+            records.soundEnabled = parsed.soundEnabled;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  function saveRecords() {
+    try {
+      safeStorageSet(STORAGE_KEY, JSON.stringify(records));
+    } catch (_) {}
+  }
+
+  // Retro Web Audio synthesizer (no external files)
+  function playRetroTone(freqStart, freqEnd, durationSec, type = 'square', gainVal = 0.08) {
+    if (!records.soundEnabled || isMuted) return;
+    initAudio();
+    if (!audioCtx) return;
+    try {
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      const vol = Math.max(0.005, gainVal * (typeof masterVolume === 'number' ? masterVolume : 0.8));
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + durationSec);
+      }
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + durationSec);
+    } catch (_) {}
+  }
+
+  function sfxClassicEat() {
+    playRetroTone(520, 880, 0.09, 'square', 0.075);
+  }
+  function sfxClassicClick() {
+    playRetroTone(360, 420, 0.04, 'square', 0.045);
+  }
+  function sfxClassicGameOver() {
+    playRetroTone(320, 110, 0.28, 'sawtooth', 0.09);
+  }
+  function sfxClassicHighScore() {
+    if (!records.soundEnabled || isMuted) return;
+    setTimeout(() => playRetroTone(523, 523, 0.08, 'square', 0.07), 0);
+    setTimeout(() => playRetroTone(659, 659, 0.08, 'square', 0.07), 85);
+    setTimeout(() => playRetroTone(784, 784, 0.10, 'square', 0.07), 170);
+    setTimeout(() => playRetroTone(1046, 1046, 0.16, 'square', 0.08), 260);
+  }
+
+  function getCurrentStepMs() {
+    const cfg = DIFF_CONFIG[records.selectedDifficulty] || DIFF_CONFIG.normal;
+    return Math.max(cfg.minMs, cfg.baseMs - foodThisMatch * cfg.dropPerFood);
+  }
+
+  function getSpeedMultiplierText() {
+    const cfg = DIFF_CONFIG[records.selectedDifficulty] || DIFF_CONFIG.normal;
+    const mult = cfg.baseMs / getCurrentStepMs();
+    return `${mult.toFixed(1)}x`;
+  }
+
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(val);
+  }
+
+  function updateUI() {
+    setText('classic-score-val', score);
+    setText('classic-best-val', records.bestScore);
+    setText('classic-mob-score', score);
+    setText('classic-mob-best', records.bestScore);
+    const spdText = getSpeedMultiplierText();
+    setText('classic-mob-speed', spdText);
+    setText('classic-start-best', records.bestScore);
+
+    setText('classic-rp-best', records.bestScore);
+    setText('classic-rp-score', score);
+    setText('classic-rp-speed', spdText);
+    setText('classic-rp-longest', Math.max(records.longestSnake, snake.length || 3));
+    setText('classic-rp-total-food', records.totalFoodEaten);
+    setText('classic-rp-games', records.totalGamesPlayed);
+    setText('classic-rp-highdiff', records.highestDifficultyCompleted);
+
+    const soundOn = records.soundEnabled && !isMuted;
+    setText('classic-desk-sound-btn', soundOn ? '🔊 Sound: ON' : '🔇 Sound: OFF');
+    setText('classic-mob-sound-btn', soundOn ? '🔊' : '🔇');
+
+    const pauseBtn = document.getElementById('classic-mob-pause-btn');
+    const playPauseBtn = document.getElementById('classic-mob-playpause-btn');
+    if (pauseBtn) pauseBtn.textContent = state === 'paused' ? '▶' : '⏸';
+    if (playPauseBtn) {
+      if (state === 'start') playPauseBtn.textContent = '▶ Play';
+      else if (state === 'paused') playPauseBtn.textContent = '▶ Resume';
+      else if (state === 'gameover') playPauseBtn.textContent = '▶ Play';
+      else playPauseBtn.textContent = '⏸ Pause';
+    }
+
+    document.querySelectorAll('.classic-diff-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.classicDiff === records.selectedDifficulty);
+    });
+
+    const startOv = document.getElementById('classic-start-overlay');
+    const pauseOv = document.getElementById('classic-pause-overlay');
+    const goOv = document.getElementById('classic-gameover-overlay');
+    if (startOv) startOv.classList.toggle('active', state === 'start');
+    if (pauseOv) pauseOv.classList.toggle('active', state === 'paused');
+    if (goOv) goOv.classList.toggle('active', state === 'gameover');
+  }
+
+  function resizeBoard() {
+    if (!active || !canvasEl) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let maxBoard = 480;
+    if (vh <= 540 && vw > vh) {
+      // Mobile landscape: fit cleanly within height
+      maxBoard = Math.max(180, Math.min(vw - 390, vh - 34));
+    } else if (vw < 960) {
+      // Mobile portrait: reserve space for top bar + bottom D-pad
+      const availW = vw - 38;
+      const availH = vh - 290;
+      maxBoard = Math.max(200, Math.min(availW, availH, 440));
+    } else {
+      // Desktop 3-column layout
+      const availW = vw - 590;
+      const availH = vh - 170;
+      maxBoard = Math.max(300, Math.min(availW, availH, 520));
+    }
+    cellPx = Math.max(10, Math.floor(maxBoard / GRID_SIZE));
+    const size = cellPx * GRID_SIZE;
+    if (canvasEl.width !== size || canvasEl.height !== size) {
+      canvasEl.width = size;
+      canvasEl.height = size;
+    }
+    canvasEl.style.width = `${size}px`;
+    canvasEl.style.height = `${size}px`;
+    render();
+  }
+
+  function spawnFood() {
+    const occupied = new Set();
+    for (let i = 0; i < snake.length; i++) {
+      occupied.add(`${snake[i].x},${snake[i].y}`);
+    }
+    const freeCells = [];
+    for (let y = 0; y < GRID_SIZE; y++) {
+      for (let x = 0; x < GRID_SIZE; x++) {
+        if (!occupied.has(`${x},${y}`)) freeCells.push({ x, y });
+      }
+    }
+    if (freeCells.length === 0) return false;
+    food = freeCells[Math.floor(Math.random() * freeCells.length)];
+    return true;
+  }
+
+  function resetBoardEntities() {
+    const midY = Math.floor(GRID_SIZE / 2);
+    const startX = Math.floor(GRID_SIZE / 2) - 1;
+    snake = [
+      { x: startX, y: midY },
+      { x: startX - 1, y: midY },
+      { x: startX - 2, y: midY }
+    ];
+    dir = 'right';
+    dirQueue = [];
+    score = 0;
+    foodThisMatch = 0;
+    isNewRecordThisMatch = false;
+    eatAnimTimer = 0;
+    eatAnimPos = null;
+    deathFlashTimer = 0;
+    spawnFood();
+  }
+
+  function queueDirection(nextDir) {
+    if (!active || state !== 'playing' || !DIRS[nextDir]) return;
+    const lastPlanned = dirQueue.length > 0 ? dirQueue[dirQueue.length - 1] : dir;
+    if (nextDir === lastPlanned || DIRS[nextDir].opp === lastPlanned) return;
+    if (dirQueue.length < 2) {
+      dirQueue.push(nextDir);
+    }
+  }
+
+  function stepSimulation() {
+    if (dirQueue.length > 0) {
+      const next = dirQueue.shift();
+      if (DIRS[next].opp !== dir) dir = next;
+    }
+    const vec = DIRS[dir];
+    const nextHead = { x: snake[0].x + vec.x, y: snake[0].y + vec.y };
+
+    // Wall collision
+    if (nextHead.x < 0 || nextHead.x >= GRID_SIZE || nextHead.y < 0 || nextHead.y >= GRID_SIZE) {
+      triggerGameOver();
+      return;
+    }
+
+    const willEat = nextHead.x === food.x && nextHead.y === food.y;
+    // Self-collision (tail cell vacates if not growing on this tick)
+    const checkLen = willEat ? snake.length : snake.length - 1;
+    for (let i = 0; i < checkLen; i++) {
+      if (snake[i].x === nextHead.x && snake[i].y === nextHead.y) {
+        triggerGameOver();
+        return;
+      }
+    }
+
+    snake.unshift(nextHead);
+    if (willEat) {
+      score += 10;
+      foodThisMatch += 1;
+      records.totalFoodEaten += 1;
+      if (snake.length > records.longestSnake) {
+        records.longestSnake = snake.length;
+      }
+      if (score > records.bestScore) {
+        if (!isNewRecordThisMatch && records.bestScore > 0) {
+          sfxClassicHighScore();
+        } else {
+          sfxClassicEat();
+        }
+        records.bestScore = score;
+        isNewRecordThisMatch = true;
+      } else {
+        sfxClassicEat();
+      }
+      const d = records.selectedDifficulty;
+      if (score > (records.bestByDifficulty[d] || 0)) {
+        records.bestByDifficulty[d] = score;
+      }
+      // Track highest difficulty milestone (at least 1 food eaten)
+      if (score >= 10) {
+        const rank = { None: 0, Easy: 1, Normal: 2, Hard: 3 };
+        const curLabel = DIFF_CONFIG[d].label;
+        if ((rank[curLabel] || 0) > (rank[records.highestDifficultyCompleted] || 0)) {
+          records.highestDifficultyCompleted = curLabel;
+        }
+      }
+      eatAnimPos = { x: food.x, y: food.y };
+      eatAnimTimer = 220;
+      triggerHaptic(12);
+      const spawned = spawnFood();
+      if (!spawned) {
+        // Player filled the entire 20x20 grid!
+        triggerGameOver();
+      }
+      saveRecords();
+      updateUI();
+    } else {
+      snake.pop();
+    }
+  }
+
+  function triggerGameOver() {
+    state = 'gameover';
+    deathFlashTimer = 360;
+    records.totalGamesPlayed += 1;
+    if (snake.length > records.longestSnake) records.longestSnake = snake.length;
+    saveRecords();
+    sfxClassicGameOver();
+    triggerHaptic(35);
+
+    setText('classic-go-score', score);
+    setText('classic-go-best', records.bestScore);
+    setText('classic-go-len', snake.length);
+    setText('classic-go-food', foodThisMatch);
+    const badge = document.getElementById('classic-new-record-badge');
+    if (badge) badge.style.display = isNewRecordThisMatch ? 'inline-block' : 'none';
+    updateUI();
+    render();
+  }
+
+  function render() {
+    if (!cctx || !canvasEl) return;
+    const w = canvasEl.width;
+    const h = canvasEl.height;
+
+    // 1. Board background
+    cctx.fillStyle = '#071C0B';
+    cctx.fillRect(0, 0, w, h);
+
+    // 2. Crisp retro grid
+    cctx.strokeStyle = '#12391A';
+    cctx.lineWidth = 1;
+    cctx.beginPath();
+    for (let i = 1; i < GRID_SIZE; i++) {
+      const p = i * cellPx + 0.5;
+      cctx.moveTo(p, 0);
+      cctx.lineTo(p, h);
+      cctx.moveTo(0, p);
+      cctx.lineTo(w, p);
+    }
+    cctx.stroke();
+
+    // 3. Eat pulse animation
+    if (eatAnimTimer > 0 && eatAnimPos) {
+      const progress = 1 - eatAnimTimer / 220;
+      const cx = (eatAnimPos.x + 0.5) * cellPx;
+      const cy = (eatAnimPos.y + 0.5) * cellPx;
+      const r = cellPx * (0.45 + progress * 0.75);
+      cctx.save();
+      cctx.strokeStyle = `rgba(255, 207, 85, ${(1 - progress) * 0.85})`;
+      cctx.lineWidth = 2;
+      cctx.strokeRect(cx - r, cy - r, r * 2, r * 2);
+      cctx.restore();
+    }
+
+    // 4. Pixel-style food
+    if (food) {
+      const fx = food.x * cellPx;
+      const fy = food.y * cellPx;
+      const pad = Math.max(2, Math.floor(cellPx * 0.14));
+      const size = cellPx - pad * 2;
+      cctx.fillStyle = '#FFCF55';
+      cctx.fillRect(fx + pad, fy + pad, size, size);
+      // Pixel highlight & tiny green stem
+      const hi = Math.max(2, Math.floor(size * 0.28));
+      cctx.fillStyle = '#FFF3C4';
+      cctx.fillRect(fx + pad + 1, fy + pad + 1, hi, hi);
+      cctx.fillStyle = '#39F078';
+      cctx.fillRect(fx + Math.floor(cellPx * 0.45), fy + Math.max(1, pad - 2), Math.max(2, Math.floor(cellPx * 0.16)), 2);
+    }
+
+    // 5. Pixel-style snake
+    const isDeathFlash = deathFlashTimer > 0 && Math.floor(deathFlashTimer / 75) % 2 === 0;
+    for (let i = snake.length - 1; i >= 0; i--) {
+      const seg = snake[i];
+      const sx = seg.x * cellPx;
+      const sy = seg.y * cellPx;
+      const isHead = i === 0;
+      const pad = isHead ? 1 : Math.max(1, Math.floor(cellPx * 0.08));
+      const size = cellPx - pad * 2;
+
+      if (isDeathFlash) {
+        cctx.fillStyle = isHead ? '#FFCF55' : '#FF5E7E';
+      } else {
+        cctx.fillStyle = isHead ? '#C3FFA1' : '#8BFF62';
+      }
+      cctx.fillRect(sx + pad, sy + pad, size, size);
+
+      if (!isHead && !isDeathFlash) {
+        // Subtle Nokia segment inner highlight
+        const innerPad = pad + Math.max(2, Math.floor(size * 0.22));
+        const innerSize = Math.max(2, cellPx - innerPad * 2);
+        cctx.fillStyle = '#39F078';
+        cctx.fillRect(sx + innerPad, sy + innerPad, innerSize, innerSize);
+      }
+
+      if (isHead) {
+        // Crisp directional eyes
+        const eyeSize = Math.max(2, Math.floor(cellPx * 0.16));
+        cctx.fillStyle = '#06130D';
+        if (dir === 'right') {
+          cctx.fillRect(sx + cellPx - pad - eyeSize - 2, sy + pad + 2, eyeSize, eyeSize);
+          cctx.fillRect(sx + cellPx - pad - eyeSize - 2, sy + cellPx - pad - eyeSize - 2, eyeSize, eyeSize);
+        } else if (dir === 'left') {
+          cctx.fillRect(sx + pad + 2, sy + pad + 2, eyeSize, eyeSize);
+          cctx.fillRect(sx + pad + 2, sy + cellPx - pad - eyeSize - 2, eyeSize, eyeSize);
+        } else if (dir === 'up') {
+          cctx.fillRect(sx + pad + 2, sy + pad + 2, eyeSize, eyeSize);
+          cctx.fillRect(sx + cellPx - pad - eyeSize - 2, sy + pad + 2, eyeSize, eyeSize);
+        } else {
+          cctx.fillRect(sx + pad + 2, sy + cellPx - pad - eyeSize - 2, eyeSize, eyeSize);
+          cctx.fillRect(sx + cellPx - pad - eyeSize - 2, sy + cellPx - pad - eyeSize - 2, eyeSize, eyeSize);
+        }
+      }
+    }
+  }
+
+  function loop(now) {
+    rafId = 0;
+    if (!active) return;
+    const dt = Math.min(100, Math.max(0, now - lastFrameAt));
+    lastFrameAt = now;
+
+    if (eatAnimTimer > 0) eatAnimTimer = Math.max(0, eatAnimTimer - dt);
+    if (deathFlashTimer > 0) deathFlashTimer = Math.max(0, deathFlashTimer - dt);
+
+    if (state === 'playing') {
+      stepAccumulator += dt;
+      const stepMs = getCurrentStepMs();
+      let guard = 0;
+      while (stepAccumulator >= stepMs && state === 'playing' && guard < 4) {
+        stepSimulation();
+        stepAccumulator -= stepMs;
+        guard++;
+      }
+    }
+
+    render();
+    if (active && (state === 'playing' || eatAnimTimer > 0 || deathFlashTimer > 0)) {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function ensureLoop() {
+    if (!active || rafId) return;
+    lastFrameAt = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function stopLoop() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  }
+
+  function init() {
+    if (initialized) return;
+    initialized = true;
+    loadRecords();
+    screenEl = document.getElementById('classic-screen');
+    canvasEl = document.getElementById('classic-canvas');
+    cctx = canvasEl ? canvasEl.getContext('2d') : null;
+
+    // Bind D-pad & desktop direction buttons with pointerdown for instant mobile response
+    document.querySelectorAll('[data-classic-dir]').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const d = btn.dataset.classicDir;
+        if (state === 'playing') {
+          queueDirection(d);
+        }
+      });
+    });
+
+    // Swipe controls on the Classic board canvas
+    if (canvasEl) {
+      canvasEl.addEventListener('pointerdown', (e) => {
+        if (state !== 'playing') return;
+        e.preventDefault();
+        swipeStart = { x: e.clientX, y: e.clientY };
+      }, { passive: false });
+
+      canvasEl.addEventListener('pointermove', (e) => {
+        if (!swipeStart || state !== 'playing') return;
+        e.preventDefault();
+        const dx = e.clientX - swipeStart.x;
+        const dy = e.clientY - swipeStart.y;
+        const threshold = 22;
+        if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          queueDirection(dx > 0 ? 'right' : 'left');
+        } else {
+          queueDirection(dy > 0 ? 'down' : 'up');
+        }
+        swipeStart = { x: e.clientX, y: e.clientY };
+      }, { passive: false });
+
+      canvasEl.addEventListener('pointerup', () => { swipeStart = null; });
+      canvasEl.addEventListener('pointercancel', () => { swipeStart = null; });
+    }
+
+    window.addEventListener('resize', () => {
+      if (active) resizeBoard();
+    });
+  }
+
+  function open() {
+    init();
+    stopGameLoop();
+    resetActiveControls();
+    if (menuScreenEl) menuScreenEl.style.display = 'none';
+    document.querySelectorAll('.subscreen').forEach((el) => { el.style.display = 'none'; });
+    activeSubscreenId = null;
+    if (hudEl) hudEl.style.display = 'none';
+    if (lbEl) lbEl.style.display = 'none';
+    if (canvas) canvas.style.pointerEvents = 'none';
+
+    active = true;
+    state = 'start';
+    resetBoardEntities();
+    if (screenEl) screenEl.style.display = 'flex';
+    resizeBoard();
+    updateUI();
+    render();
+    sfxClassicClick();
+  }
+
+  function closeToModeSelect() {
+    stopLoop();
+    active = false;
+    state = 'start';
+    if (screenEl) screenEl.style.display = 'none';
+    goHome();
+  }
+
+  function requestExitToModeSelect() {
+    sfxClassicClick();
+    if (state === 'playing' || state === 'paused') {
+      const wasPlaying = state === 'playing';
+      if (wasPlaying) pause();
+      showConfirmModal(
+        'Leave Classic Mode?',
+        'Your current run will end and return to Mode Selection.',
+        [
+          { label: 'Keep Playing', primary: true, onClick: () => { closeConfirmModal(); } },
+          { label: 'Exit to Menu', primary: false, onClick: () => { closeConfirmModal(); closeToModeSelect(); } }
+        ]
+      );
+    } else {
+      closeToModeSelect();
+    }
+  }
+
+  function handleBack() {
+    if (state === 'playing') {
+      pause();
+    } else if (state === 'paused' || state === 'gameover') {
+      showStartScreen();
+    } else {
+      closeToModeSelect();
+    }
+  }
+
+  function setDifficulty(diff) {
+    if (!DIFF_CONFIG[diff]) return;
+    sfxClassicClick();
+    records.selectedDifficulty = diff;
+    saveRecords();
+    updateUI();
+  }
+
+  function startMatch() {
+    init();
+    sfxClassicClick();
+    resetBoardEntities();
+    state = 'playing';
+    stepAccumulator = 0;
+    updateUI();
+    render();
+    ensureLoop();
+  }
+
+  function pause() {
+    if (state !== 'playing') return;
+    state = 'paused';
+    stopLoop();
+    updateUI();
+    render();
+  }
+
+  function resume() {
+    if (state !== 'paused') return;
+    sfxClassicClick();
+    state = 'playing';
+    stepAccumulator = 0;
+    updateUI();
+    ensureLoop();
+  }
+
+  function togglePause() {
+    if (state === 'playing') {
+      sfxClassicClick();
+      pause();
+    } else if (state === 'paused') {
+      resume();
+    }
+  }
+
+  function showStartScreen() {
+    stopLoop();
+    sfxClassicClick();
+    resetBoardEntities();
+    state = 'start';
+    updateUI();
+    render();
+  }
+
+  function toggleSound() {
+    records.soundEnabled = !records.soundEnabled;
+    saveRecords();
+    updateUI();
+    if (records.soundEnabled) sfxClassicClick();
+  }
+
+  function handleKeyDown(e) {
+    const code = e.code || '';
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      e.preventDefault();
+    }
+    const confirmModal = document.getElementById('confirm-modal');
+    if (confirmModal && confirmModal.style.display === 'flex') {
+      if (code === 'Escape') {
+        e.preventDefault();
+        closeConfirmModal();
+      }
+      return;
+    }
+    if (code === 'Escape') {
+      e.preventDefault();
+      requestExitToModeSelect();
+      return;
+    }
+    if (code === 'Space') {
+      if (state === 'playing' || state === 'paused') togglePause();
+      else if (state === 'start' || state === 'gameover') startMatch();
+      return;
+    }
+    if (code === 'Enter' && (state === 'start' || state === 'gameover')) {
+      startMatch();
+      return;
+    }
+    if (state !== 'playing') return;
+
+    if (code === 'ArrowUp' || code === 'KeyW') queueDirection('up');
+    else if (code === 'ArrowDown' || code === 'KeyS') queueDirection('down');
+    else if (code === 'ArrowLeft' || code === 'KeyA') queueDirection('left');
+    else if (code === 'ArrowRight' || code === 'KeyD') queueDirection('right');
+  }
+
+  return {
+    get active() { return active; },
+    get state() { return state; },
+    get score() { return score; },
+    get snake() { return snake; },
+    get food() { return food; },
+    get records() { return records; },
+    init,
+    open,
+    closeToModeSelect,
+    requestExitToModeSelect,
+    handleBack,
+    setDifficulty,
+    startMatch,
+    pause,
+    resume,
+    togglePause,
+    showStartScreen,
+    toggleSound,
+    handleKeyDown,
+    queueDirection,
+    stepSimulation
+  };
+})();

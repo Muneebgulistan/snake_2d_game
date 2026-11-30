@@ -58,8 +58,8 @@
   <main>
     <a class="back-btn" href="index.html">← Back to Slythox</a>
     <h1>Privacy Policy for Slythox</h1>
-    <p><strong>Last updated:</strong> November 26, 2026</p>
-    <p><strong>Slythox</strong> (Android package ID: <code>com.muneeb.neonserpents</code>) is an arcade survival game published by Muneeb. This Privacy Policy describes what data the application stores locally, what third-party data Google AdMob processes for advertising, and how you can control or delete your data at any time.</p>
+    <p><strong>Last updated:</strong> November 28, 2026</p>
+    <p><strong>Slythox</strong> (Android package ID: <code>com.muneebgulistan.slythox</code>) is an arcade survival game published by Muneeb. This Privacy Policy describes what data the application stores locally, what third-party data Google AdMob processes for advertising, and how you can control or delete your data at any time.</p>
 
     <div class="card">
       <h2>1. No User Account &amp; No Sale of Personal Data</h2>
@@ -85,41 +85,47 @@
     </div>
 
     <div class="card">
-      <h2>3. Advertising (Google AdMob) &amp; Android Advertising ID</h2>
-      <p>The Android version of Slythox integrates the <strong>Google Mobile Ads SDK (AdMob)</strong> to display optional rewarded video advertisements (Revive Snake, 2x Match Coins, Bonus Chest, 1-Match Skin Trial), frequency-capped interstitial advertisements between completed matches, and menu-only banner advertisements.</p>
-      <p>When online and permitted by your consent settings, the Google Mobile Ads SDK may automatically collect and transmit the following categories of data to Google over encrypted HTTPS connections:</p>
+      <h2>3. Family-Safe Advertising (Google AdMob) — No Advertising ID</h2>
+      <p>The Android version of Slythox integrates the <strong>Google Mobile Ads SDK (AdMob)</strong> — a Google Play Families Self-Certified Ad SDK — to display optional rewarded video advertisements (Revive Snake, 2x Match Coins, Bonus Chest, 1-Match Skin Trial), frequency-capped interstitial advertisements between completed matches, and menu-only banner advertisements.</p>
+      <p>Because Slythox is designed for a mixed audience that includes children under 13, all ad requests are strictly configured for <strong>Google Play Families Policy</strong> and COPPA/GDPR-K compliance:</p>
       <ul>
-        <li><strong>Device &amp; Advertising Identifiers:</strong> Android Advertising ID (<code>com.google.android.gms.permission.AD_ID</code>) and app set ID, used for ad frequency capping, fraud prevention, attribution, and (only when consented) personalized advertising.</li>
-        <li><strong>Approximate (Coarse) Location &amp; Network Info:</strong> Device IP address and network connection type, used by Google to estimate general geographic region for regional privacy compliance and relevant ad delivery.</li>
-        <li><strong>App Interactions &amp; Ad Diagnostics:</strong> Ad impressions, ad clicks, reward completion callbacks, and SDK crash/performance diagnostics related to ad loading.</li>
+        <li><strong>Child-Directed &amp; General (G) Rated Only:</strong> Every ad request sets <code>tagForChildDirectedTreatment = true</code>, <code>tagForUnderAgeOfConsent = true</code>, and <code>maxAdContentRating = G</code> (General audience).</li>
+        <li><strong>Strictly Non-Personalized Contextual Ads:</strong> Interest-based/personalized advertising and remarketing are permanently disabled (<code>npa: true</code>).</li>
+        <li><strong>No Android Advertising ID (<code>AD_ID</code>):</strong> Slythox explicitly removes the <code>com.google.android.gms.permission.AD_ID</code> permission and does not collect, access, or transmit the Android Advertising ID.</li>
+        <li><strong>Limited Technical Data for Contextual Delivery &amp; Fraud Prevention:</strong> When online, the Google Mobile Ads SDK may automatically process limited non-personal technical signals over encrypted HTTPS — such as IP-derived coarse region, app interactions (ad impressions/clicks/reward callbacks), and SDK crash/performance diagnostics — strictly for contextual ad serving, frequency capping, fraud prevention, and compliance.</li>
       </ul>
       <p>Google processes this data under the Google Privacy Policy (<code>https://policies.google.com/privacy</code>) and Google Partner Sites policy (<code>https://policies.google.com/technologies/partner-sites</code>).</p>
     </div>
 
     <div class="card">
-      <h2>4. User Consent (UMP), Personalized Ads &amp; Opt-Out Controls</h2>
-      <p>Before requesting advertisements, Slythox checks regional consent requirements using Google's <strong>User Messaging Platform (UMP)</strong> (including GDPR in the EEA/UK and applicable US state privacy laws):</p>
+      <h2>4. Consent &amp; Family Privacy Controls</h2>
+      <p>Slythox treats all users under Google's <strong>User Messaging Platform (UMP)</strong> with <code>tagForUnderAgeOfConsent = true</code> and never requests personalized ads:</p>
       <ul>
-        <li><strong>No Personalized Ads Before Consent:</strong> Personalized ads are never requested before required consent is obtained. By default, or whenever consent is not granted, ad requests are restricted to Non-Personalized Ads (<code>npa: true</code>).</li>
-        <li><strong>In-App Consent Management:</strong> You can review or change your ad personalization choice at any time in <strong>Settings → Ad Consent Preferences</strong>.</li>
-        <li><strong>Device-Level Advertising ID Controls:</strong> On Android, you can reset or delete your Advertising ID or opt out of ad personalization at any time under <strong>Android Settings → Google → All services → Ads</strong> (or <strong>Settings → Privacy → Ads</strong>).</li>
+        <li><strong>No Behavioral Profiling:</strong> Personalized ads are permanently disabled on all devices regardless of region.</li>
+        <li><strong>Offline Play:</strong> Core gameplay (Endless Arena and all 50 Campaign Levels) works 100% offline with zero network traffic.</li>
+        <li><strong>In-App Privacy Info:</strong> You can review your ad privacy status at any time in <strong>Settings → Ad Consent Preferences</strong>.</li>
       </ul>
     </div>
 
     <div class="card">
       <h2>5. Device Permissions</h2>
-      <p>Slythox requests only the minimum Android permissions required for core gameplay and ad delivery:</p>
+      <p>Slythox requests only the minimum Android permissions required for core gameplay and contextual ad delivery:</p>
       <ul>
-        <li><code>android.permission.INTERNET</code> &amp; <code>android.permission.ACCESS_NETWORK_STATE</code> — Used solely by the Google Mobile Ads SDK to check connectivity and load advertisements. Core gameplay works 100% offline.</li>
-        <li><code>com.google.android.gms.permission.AD_ID</code> — Used by the Google Mobile Ads SDK on Android 13+ as described in Section 3.</li>
+        <li><code>android.permission.INTERNET</code> &amp; <code>android.permission.ACCESS_NETWORK_STATE</code> — Used solely by the Google Mobile Ads SDK to check connectivity and load family-safe contextual advertisements. Core gameplay works 100% offline.</li>
         <li><code>android.permission.VIBRATE</code> — Used for optional in-game haptic feedback (can be turned off in <strong>Settings → Vibration / Haptics</strong>).</li>
       </ul>
-      <p>Slythox never requests access to your camera, microphone, contacts, photos/media files, or precise GPS location.</p>
+      <p>Slythox never requests access to the Android Advertising ID (<code>AD_ID</code>), camera, microphone, contacts, photos/media files, or precise GPS location.</p>
     </div>
 
     <div class="card">
-      <h2>6. Children's Privacy</h2>
-      <p>We do not knowingly collect personal information directly from children. Ad requests are configured with a general audience content rating guard and follow the target audience and family policy settings configured in Google Play Console and AdMob.</p>
+      <h2>6. Children's Privacy (COPPA &amp; Google Play Families Policy)</h2>
+      <p>Slythox is suitable for all ages, including children under 13, and complies with COPPA, GDPR-K, and the Google Play Families Policy:</p>
+      <ul>
+        <li>We do not knowingly collect, store, or share personal information (such as names, emails, phone numbers, precise location, or persistent advertising identifiers) from children or any other users.</li>
+        <li>There are no user accounts, chat rooms, social sharing, or user-generated content features.</li>
+        <li>All advertisements are served exclusively through Google AdMob in child-directed, General (G)-rated, strictly non-personalized mode.</li>
+      </ul>
+      <p>If you are a parent or guardian with any privacy question, please contact us using the email below.</p>
     </div>
 
     <div class="card">

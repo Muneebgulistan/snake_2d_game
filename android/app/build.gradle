@@ -10,7 +10,7 @@ android {
     namespace = "com.muneeb.neonserpents"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.muneeb.neonserpents"
+        applicationId "com.muneebgulistan.slythox"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 3
