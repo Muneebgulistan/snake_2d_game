@@ -185,6 +185,16 @@ const BOT_RING_MIN_DIST = GAME_CONFIG.BOT_RING_MIN_DIST || 600;
 const BOT_SPAWN_FADE_MS = GAME_CONFIG.BOT_SPAWN_FADE_MS || 1500;
 const BOT_LOD_NEAR_DIST = GAME_CONFIG.BOT_LOD_NEAR_DIST || 1200;
 const BOT_LOD_NEAR_DIST_SQ = BOT_LOD_NEAR_DIST * BOT_LOD_NEAR_DIST;
+const DEVICE_TIER_KEY = 'slythox_device_tier_v1';
+const TIER_CONFIGS = {
+  low:  { dprCap: 1.0,  botStart: 24, botMax: 36,  lodDist: 750,  particleCap: 150, quality: 'low' },
+  mid:  { dprCap: 1.25, botStart: 38, botMax: 56,  lodDist: 950,  particleCap: 240, quality: 'medium' },
+  high: { dprCap: 2.0,  botStart: BOT_START_COUNT, botMax: BOT_MAX_DESKTOP, lodDist: BOT_LOD_NEAR_DIST, particleCap: 400, quality: 'high' }
+};
+let deviceTier = 'high';
+let runtimeTier = 'high';
+let activeBotStartCount = BOT_START_COUNT;
+let activeBotLodNearDistSq = BOT_LOD_NEAR_DIST_SQ;
 let activeBotMax = BOT_MAX_DESKTOP;
 let activeTargetBotCount = BOT_START_COUNT;
 let nextBotWaveAt = 0;
@@ -192,7 +202,22 @@ let nextWaveBotSpawnAt = 0;
 let totalBotsCreatedInMatch = 0;
 const MAX_DEATH_DROP_ORBS = 300;
 const RESPAWN_DELAY_FRAMES = 180;
-const PARTICLE_LIMITS = { low: 150, medium: 260, high: 400 };
+const PARTICLE_LIMITS = { low: 150, medium: 240, high: 400 };
+
+const perfStats = {
+  updateMs: 0,
+  botAiMs: 0,
+  collisionMs: 0,
+  renderMs: 0,
+  frameMs: 16.7,
+  samples: 0,
+  lastLogAt: 0
+};
+const IS_DEBUG_PERF = Boolean(
+  GAME_CONFIG.DEBUG_PERF ||
+  (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1'))
+);
+window.__slythoxPerf = perfStats;
 let maxParticles = PARTICLE_LIMITS.medium;
 let graphicsQuality = 'medium';
 let qualityPreference = 'auto';
@@ -581,12 +606,93 @@ function toggleFullscreenMode() {
   } catch (_) {}
 }
 
+function classifyDeviceTierFromHardware() {
+  const cached = safeStorageGet(DEVICE_TIER_KEY);
+  if (cached === 'low' || cached === 'mid' || cached === 'high') return cached;
+  const cores = typeof navigator !== 'undefined' ? (Number(navigator.hardwareConcurrency) || 4) : 4;
+  const mem = typeof navigator !== 'undefined' ? (Number(navigator.deviceMemory) || 0) : 0;
+  const minScreen = Math.min(window.innerWidth || 800, window.innerHeight || 600);
+  const dpr = window.devicePixelRatio || 1;
+  if ((mem > 0 && mem <= 2) || cores <= 2 || (isMobileDevice && cores <= 4 && minScreen <= 400)) {
+    return 'low';
+  }
+  if ((mem > 0 && mem <= 4) || cores <= 4 || isMobileDevice || dpr > 2.5) {
+    return 'mid';
+  }
+  return 'high';
+}
+
+function applyDeviceTier(tier, isRuntimeStepDown = false) {
+  const validTier = TIER_CONFIGS[tier] ? tier : 'mid';
+  if (!isRuntimeStepDown) deviceTier = validTier;
+  runtimeTier = validTier;
+  const cfg = TIER_CONFIGS[validTier];
+  const isMob = width <= 768 || isMobileDevice;
+  activeBotStartCount = cfg.botStart;
+  activeBotMax = validTier === 'high' ? (isMob ? BOT_MAX_MOBILE : BOT_MAX_DESKTOP) : cfg.botMax;
+  activeBotLodNearDistSq = cfg.lodDist * cfg.lodDist;
+  PARTICLE_LIMITS.low = TIER_CONFIGS.low.particleCap;
+  PARTICLE_LIMITS.medium = TIER_CONFIGS.mid.particleCap;
+  PARTICLE_LIMITS.high = TIER_CONFIGS.high.particleCap;
+  if (qualityPreference === 'auto' || isRuntimeStepDown) {
+    applyGraphicsQuality(cfg.quality);
+  }
+  if (isRuntimeStepDown && activeTargetBotCount > activeBotMax) {
+    activeTargetBotCount = activeBotMax;
+    trimExcessBotsToCap(activeBotMax);
+  }
+  if (typeof onResize === 'function') onResize();
+}
+
+function runMenuFrameBenchmark() {
+  if (typeof requestAnimationFrame !== 'function') return;
+  const startAt = performance.now();
+  let lastAt = startAt;
+  let totalMs = 0;
+  let frames = 0;
+  function benchStep(now) {
+    const dt = now - lastAt;
+    lastAt = now;
+    if (dt > 0 && dt < 200) {
+      totalMs += dt;
+      frames++;
+    }
+    if (now - startAt < 2000 && !isGameRunning) {
+      requestAnimationFrame(benchStep);
+      return;
+    }
+    if (frames >= 10) {
+      const avgMs = totalMs / frames;
+      let measured = deviceTier;
+      if (avgMs > 26) measured = 'low';
+      else if (avgMs > 19 && deviceTier === 'high') measured = 'mid';
+      if (measured !== deviceTier) {
+        applyDeviceTier(measured, false);
+      }
+      safeStorageSet(DEVICE_TIER_KEY, deviceTier);
+    }
+  }
+  requestAnimationFrame(benchStep);
+}
+
+window.__slythoxForceTier = function (tier) {
+  if (!TIER_CONFIGS[tier]) return deviceTier;
+  safeStorageSet(DEVICE_TIER_KEY, tier);
+  applyDeviceTier(tier, false);
+  return runtimeTier;
+};
+
 function initializeGraphicsSettings() {
   const savedQuality = safeStorageGet('serpentRun_graphicsQuality') || GAME_CONFIG.GRAPHICS_QUALITY || 'auto';
   qualityPreference = ['auto', 'high', 'medium', 'low'].includes(savedQuality) ? savedQuality : 'auto';
   const savedFps = safeStorageGet('serpentRun_fpsCounter');
   fpsCounterEnabled = savedFps === null ? Boolean(GAME_CONFIG.FPS_COUNTER_DEFAULT) : savedFps === '1';
-  applyGraphicsQuality(qualityPreference === 'auto' ? (isMobileDevice ? 'low' : 'high') : qualityPreference);
+  const initialTier = classifyDeviceTierFromHardware();
+  applyDeviceTier(initialTier, false);
+  if (qualityPreference !== 'auto') {
+    applyGraphicsQuality(qualityPreference);
+  }
+  runMenuFrameBenchmark();
   updateSettingsUI();
 }
 
@@ -645,18 +751,18 @@ function trimExcessBotsToCap(cap) {
 
 function updateFrameMetrics(frameNow, frameMs) {
   averageFrameMs += (frameMs - averageFrameMs) * 0.08;
-  // Under 40 FPS (< 40 FPS => > 25 ms/frame) for 3 seconds: lower bot cap in steps of 10 down to 40 and step down graphics quality
+  // Under 40 FPS (< 40 FPS => > 25 ms/frame) for 3 seconds: step down one tier at runtime (never step up during match)
   if (averageFrameMs > 25) {
     if (!lowFpsSince) lowFpsSince = frameNow;
     if (frameNow - lowFpsSince >= 3000) {
-      if (activeBotMax > BOT_MIN_CAP) {
-        activeBotMax = Math.max(BOT_MIN_CAP, activeBotMax - 10);
+      if (runtimeTier === 'high') {
+        applyDeviceTier('mid', true);
+      } else if (runtimeTier === 'mid') {
+        applyDeviceTier('low', true);
+      } else if (activeBotMax > BOT_MIN_CAP) {
+        activeBotMax = Math.max(BOT_MIN_CAP, activeBotMax - 8);
         activeTargetBotCount = Math.min(activeTargetBotCount, activeBotMax);
         trimExcessBotsToCap(activeBotMax);
-      }
-      if (graphicsQuality !== 'low') {
-        const currentIndex = QUALITY_ORDER.indexOf(graphicsQuality);
-        applyGraphicsQuality(QUALITY_ORDER[Math.min(QUALITY_ORDER.length - 1, currentIndex + 1)]);
       }
       lowFpsSince = frameNow;
     }
@@ -664,8 +770,19 @@ function updateFrameMetrics(frameNow, frameMs) {
     lowFpsSince = 0;
   }
   if (fpsCounterEnabled && fpsCounterEl && frameNow - lastFpsDisplayAt >= 500) {
-    fpsCounterEl.textContent = `${Math.round(1000 / Math.max(1, averageFrameMs))} FPS · ${graphicsQuality}`;
+    const fps = Math.round(1000 / Math.max(1, averageFrameMs));
+    if (IS_DEBUG_PERF && perfStats.samples > 0) {
+      fpsCounterEl.textContent = `${fps} FPS · ${graphicsQuality} | U:${perfStats.updateMs.toFixed(1)} AI:${perfStats.botAiMs.toFixed(1)} C:${perfStats.collisionMs.toFixed(1)} R:${perfStats.renderMs.toFixed(1)}ms`;
+    } else {
+      fpsCounterEl.textContent = `${fps} FPS · ${graphicsQuality}`;
+    }
     lastFpsDisplayAt = frameNow;
+  }
+  if (IS_DEBUG_PERF && frameNow - perfStats.lastLogAt >= 5000 && perfStats.samples > 0) {
+    perfStats.lastLogAt = frameNow;
+    console.debug(
+      `[SlythoxPerf tier=${runtimeTier}] fps=${Math.round(1000 / Math.max(1, averageFrameMs))} update=${perfStats.updateMs.toFixed(2)}ms botAI=${perfStats.botAiMs.toFixed(2)}ms collisions=${perfStats.collisionMs.toFixed(2)}ms render=${perfStats.renderMs.toFixed(2)}ms`
+    );
   }
 }
 
@@ -4994,11 +5111,12 @@ function initBots() {
   leaderboardOrder[0] = player;
   leaderboardOrder.length = 1;
   const isMob = width <= 768 || isMobileDevice;
-  const cfgMax = Number(GAME_CONFIG.BOT_MAX);
-  activeBotMax = (Number.isFinite(cfgMax) && cfgMax >= BOT_MIN_CAP)
-    ? (isMob && cfgMax === BOT_MAX_DESKTOP ? BOT_MAX_MOBILE : cfgMax)
-    : (isMob ? BOT_MAX_MOBILE : BOT_MAX_DESKTOP);
-  activeTargetBotCount = Math.min(activeBotMax, BOT_START_COUNT);
+  const tierCfg = TIER_CONFIGS[deviceTier] || TIER_CONFIGS.mid;
+  runtimeTier = deviceTier;
+  activeBotStartCount = tierCfg.botStart;
+  activeBotLodNearDistSq = tierCfg.lodDist * tierCfg.lodDist;
+  activeBotMax = deviceTier === 'high' ? (isMob ? BOT_MAX_MOBILE : BOT_MAX_DESKTOP) : tierCfg.botMax;
+  activeTargetBotCount = Math.min(activeBotMax, activeBotStartCount);
   totalBotsCreatedInMatch = 0;
   const now = performance.now();
   nextBotWaveAt = now + BOT_WAVE_INTERVAL_MS;
@@ -5076,7 +5194,7 @@ function updateBotWaves(now = performance.now()) {
   if (typeof AdManager !== 'undefined' && AdManager.adInProgress) return;
   const elapsedMatchMs = Math.max(0, now - gameStartTime - totalPausedDuration);
   const waveSteps = Math.floor(elapsedMatchMs / BOT_WAVE_INTERVAL_MS);
-  activeTargetBotCount = Math.min(activeBotMax, BOT_START_COUNT + waveSteps * BOT_WAVE_ADD);
+  activeTargetBotCount = Math.min(activeBotMax, activeBotStartCount + waveSteps * BOT_WAVE_ADD);
 
   // Gradually spawn new wave bots in a ring outside the player's view (at least 600 units away) with 1.5s fade-in
   if (bots.length < activeTargetBotCount && now >= nextWaveBotSpawnAt) {
@@ -5159,11 +5277,11 @@ function updateBotAI(bot) {
   // Level-of-Detail (LOD) AI:
   // - Far LOD (> 1200 units from player): simple cheap steering every 6 to 8 frames
   // - Near LOD (<= 1200 units from player): full tactical decisions every 2 to 3 frames
-  if (playerDistSq > BOT_LOD_NEAR_DIST_SQ) {
+  if (playerDistSq > activeBotLodNearDistSq) {
     if ((animFrame + bot.aiOffset) % 7 === 0) {
       let target = rareOrb;
       let nearestDistance = target ? toroidDistSq(bot.x, bot.y, target.x, target.y) : Infinity;
-      const stride = foodOrbs.length > 240 ? 3 : 1;
+      const stride = runtimeTier === 'low' ? 8 : (foodOrbs.length > 240 ? 3 : 1);
       for (let i = bot.aiOffset % stride; i < foodOrbs.length; i += stride) {
         const orb = foodOrbs[i];
         const distance = toroidDistSq(bot.x, bot.y, orb.x, orb.y);
@@ -6326,6 +6444,7 @@ function updateHUDAndLeaderboard() {
 function update(stepMs = FIXED_STEP_MS) {
   if (!isGameRunning || isPaused) return;
 
+  const now = performance.now();
   const frameSeconds = Math.min(0.05, stepMs / 1000);
   animFrame++;
   updateBotWaves();
@@ -6399,6 +6518,7 @@ function update(stepMs = FIXED_STEP_MS) {
 
   advanceSnake(player);
 
+  const botAiStart = performance.now();
   for (let i = bots.length - 1; i >= 0; i--) {
     const bot = bots[i];
     if (!bot.alive) {
@@ -6419,11 +6539,16 @@ function update(stepMs = FIXED_STEP_MS) {
     updateBotAI(bot);
     advanceSnake(bot);
   }
+  const botAiElapsed = performance.now() - botAiStart;
+  perfStats.botAiMs += (botAiElapsed - perfStats.botAiMs) * 0.1;
 
   updateCamera();
 
+  const colStart = performance.now();
   checkAllCollisions();
   checkFoodConsumptionAll();
+  const colElapsed = performance.now() - colStart;
+  perfStats.collisionMs += (colElapsed - perfStats.collisionMs) * 0.1;
 
   updateFood();
   updateParticles();
@@ -7121,7 +7246,8 @@ function onResize() {
   width = window.innerWidth;
   height = window.innerHeight;
   isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-  deviceScale = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 2);
+  const dprCap = (TIER_CONFIGS[runtimeTier] || TIER_CONFIGS.mid).dprCap;
+  deviceScale = Math.min(window.devicePixelRatio || 1, runtimeTier === 'high' ? (isMobileDevice ? 1.5 : 2) : dprCap);
   canvas.width = Math.round(width * deviceScale);
   canvas.height = Math.round(height * deviceScale);
   canvas.style.width = `${width}px`;
@@ -7261,10 +7387,18 @@ function restartGame() {
 // ============================================================
 
 function updateBackgroundCache() {
-  if (animFrame - backgroundCacheFrame < 4 && backgroundCacheQuality === graphicsQuality) return;
+  const refreshInterval = graphicsQuality === 'low' ? 30 : 4;
+  if (animFrame - backgroundCacheFrame < refreshInterval && backgroundCacheQuality === graphicsQuality) return;
   const offscreen = backgroundLayerContext;
   const cacheWidth = backgroundLayerCanvas.width;
   const cacheHeight = backgroundLayerCanvas.height;
+  if (graphicsQuality === 'low') {
+    offscreen.fillStyle = currentCycle.mid;
+    offscreen.fillRect(0, 0, cacheWidth, cacheHeight);
+    backgroundCacheFrame = animFrame;
+    backgroundCacheQuality = graphicsQuality;
+    return;
+  }
   const gradient = offscreen.createLinearGradient(0, 0, 0, cacheHeight);
   gradient.addColorStop(0, currentCycle.top);
   gradient.addColorStop(0.5, currentCycle.mid);
@@ -9063,22 +9197,26 @@ const SnakeRenderer = (() => {
     const lastX = _px[count - 1], lastY = _py[count - 1];
     let bodyFill;
     if (pal.pattern === 'rainbow_cycle' || pal.pattern === 'disco_tiles') {
-      const grad = tCtx.createLinearGradient(firstX, firstY, lastX, lastY);
-      const baseHue = (nowSec * 90) % 360;
-      grad.addColorStop(0.0, `hsl(${baseHue}, 92%, 58%)`);
-      grad.addColorStop(0.25, `hsl(${(baseHue + 75) % 360}, 92%, 56%)`);
-      grad.addColorStop(0.5, `hsl(${(baseHue + 150) % 360}, 92%, 54%)`);
-      grad.addColorStop(0.75, `hsl(${(baseHue + 230) % 360}, 92%, 56%)`);
-      grad.addColorStop(1.0, `hsl(${(baseHue + 305) % 360}, 90%, 52%)`);
-      bodyFill = grad;
-    } else if (Math.hypot(lastX - firstX, lastY - firstY) > 4) {
+      if (isFar || qualityMode === 'low') {
+        bodyFill = `hsl(${Math.floor((nowSec * 90) % 360)}, 88%, 54%)`;
+      } else {
+        const grad = tCtx.createLinearGradient(firstX, firstY, lastX, lastY);
+        const baseHue = (nowSec * 90) % 360;
+        grad.addColorStop(0.0, `hsl(${baseHue}, 92%, 58%)`);
+        grad.addColorStop(0.25, `hsl(${(baseHue + 75) % 360}, 92%, 56%)`);
+        grad.addColorStop(0.5, `hsl(${(baseHue + 150) % 360}, 92%, 54%)`);
+        grad.addColorStop(0.75, `hsl(${(baseHue + 230) % 360}, 92%, 56%)`);
+        grad.addColorStop(1.0, `hsl(${(baseHue + 305) % 360}, 90%, 52%)`);
+        bodyFill = grad;
+      }
+    } else if (!isFar && qualityMode !== 'low' && runtimeTier === 'high' && Math.hypot(lastX - firstX, lastY - firstY) > 4) {
       const grad = tCtx.createLinearGradient(firstX, firstY, lastX, lastY);
       grad.addColorStop(0, derived.bodyStart);
       grad.addColorStop(0.55, derived.bodyMid);
       grad.addColorStop(1, derived.bodyEnd);
       bodyFill = grad;
     } else {
-      bodyFill = derived.bodyStart;
+      bodyFill = derived.bodyMid || derived.bodyStart;
     }
 
     if (isFar || qualityMode === 'low') {
@@ -9536,6 +9674,43 @@ function render() {
   renderMinimap();
 }
 
+let minimapBgCache = null;
+let minimapBgCacheSize = 0;
+
+function getMinimapBgCache(size) {
+  const pxSize = Math.ceil(size);
+  if (minimapBgCache && minimapBgCacheSize === pxSize) return minimapBgCache;
+  const off = minimapBgCache || document.createElement('canvas');
+  off.width = pxSize;
+  off.height = pxSize;
+  const octx = off.getContext('2d');
+  const radius = size / 2;
+  const mapRadius = radius - 6;
+  const cx = radius;
+  const cy = radius;
+  octx.clearRect(0, 0, pxSize, pxSize);
+  const bgGrad = octx.createRadialGradient(cx, cy, 4, cx, cy, radius);
+  bgGrad.addColorStop(0, 'rgba(16, 26, 45, 0.88)');
+  bgGrad.addColorStop(1, 'rgba(7, 11, 22, 0.92)');
+  octx.beginPath();
+  octx.arc(cx, cy, radius, 0, Math.PI * 2);
+  octx.fillStyle = bgGrad;
+  octx.fill();
+  octx.strokeStyle = 'rgba(0, 217, 255, 0.14)';
+  octx.lineWidth = 1;
+  octx.beginPath();
+  octx.arc(cx, cy, mapRadius * 0.48, 0, Math.PI * 2);
+  octx.arc(cx, cy, mapRadius * 0.88, 0, Math.PI * 2);
+  octx.moveTo(cx - mapRadius, cy);
+  octx.lineTo(cx + mapRadius, cy);
+  octx.moveTo(cx, cy - mapRadius);
+  octx.lineTo(cx, cy + mapRadius);
+  octx.stroke();
+  minimapBgCache = off;
+  minimapBgCacheSize = pxSize;
+  return off;
+}
+
 function renderMinimap() {
   const isMobViewport = width <= 768 || isMobileDevice;
   const size = height <= 500
@@ -9549,27 +9724,11 @@ function renderMinimap() {
   const mapRadius = radius - 6;
 
   ctx.save();
-  // Dark futuristic abyssal radar base
-  const bgGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, radius);
-  bgGrad.addColorStop(0, 'rgba(16, 26, 45, 0.88)');
-  bgGrad.addColorStop(1, 'rgba(7, 11, 22, 0.92)');
+  const bgCache = getMinimapBgCache(size);
+  ctx.drawImage(bgCache, cx - radius, cy - radius, size, size);
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-  ctx.fillStyle = bgGrad;
-  ctx.fill();
   ctx.clip();
-
-  // Concentric radar range rings & subtle crosshairs
-  ctx.strokeStyle = 'rgba(0, 217, 255, 0.14)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(cx, cy, mapRadius * 0.48, 0, Math.PI * 2);
-  ctx.arc(cx, cy, mapRadius * 0.88, 0, Math.PI * 2);
-  ctx.moveTo(cx - mapRadius, cy);
-  ctx.lineTo(cx + mapRadius, cy);
-  ctx.moveTo(cx, cy - mapRadius);
-  ctx.lineTo(cx, cy + mapRadius);
-  ctx.stroke();
 
   // Danger Zone radar sector
   const zoneDx = toroidDelta(player.x, WORLD_WIDTH / 2, WORLD_WIDTH) / WORLD_WIDTH * (mapRadius * 2);
@@ -10943,6 +11102,7 @@ function gameLoop() {
     updateFrameMetrics(now, elapsed);
     fixedStepAccumulator = Math.min(fixedStepAccumulator + elapsed, FIXED_STEP_MS * 5);
     let updateSteps = 0;
+    const updStart = performance.now();
     while (fixedStepAccumulator >= FIXED_STEP_MS && updateSteps < 5) {
       if (gameMode === 'levels') {
         LevelsMode.update(FIXED_STEP_MS);
@@ -10952,11 +11112,20 @@ function gameLoop() {
       fixedStepAccumulator -= FIXED_STEP_MS;
       updateSteps++;
     }
+    const updElapsed = performance.now() - updStart;
+    if (updateSteps > 0) {
+      perfStats.updateMs += (updElapsed - perfStats.updateMs) * 0.1;
+    }
+    const rndStart = performance.now();
     if (gameMode === 'levels') {
       LevelsMode.render();
     } else {
       render();
     }
+    const rndElapsed = performance.now() - rndStart;
+    perfStats.renderMs += (rndElapsed - perfStats.renderMs) * 0.1;
+    perfStats.frameMs = averageFrameMs;
+    perfStats.samples++;
   } catch (err) {
     console.error('gameLoop error:', err);
   }
