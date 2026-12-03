@@ -2013,7 +2013,7 @@
   }
 
   /* ============================================================
-     CLASSIC SNAKE MODE (NOKIA 3310 INSPIRED)
+     CLASSIC SNAKE MODE — AUTHENTIC NOKIA 3310 MONOCHROME LCD
      ============================================================ */
   .mode-cards-grid {
     display: grid;
@@ -2041,11 +2041,11 @@
   }
   .mode-select-card.arena-card:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 12px 28px rgba(0, 217, 255, 0.28); }
   .mode-select-card.classic-card {
-    border: 1px solid rgba(57, 240, 120, 0.45);
-    background: linear-gradient(135deg, rgba(7, 28, 11, 0.94) 0%, rgba(18, 57, 26, 0.85) 100%);
-    box-shadow: 0 8px 24px rgba(57, 240, 120, 0.12), inset 0 1px 0 rgba(139, 255, 98, 0.16);
+    border: 2px solid #5B7008;
+    background: #9BBC0F;
+    border-radius: 10px;
   }
-  .mode-select-card.classic-card:hover { transform: translateY(-2px); border-color: #39F078; box-shadow: 0 12px 28px rgba(57, 240, 120, 0.22); }
+  .mode-select-card.classic-card:hover { filter: brightness(1.02); }
   .mode-card-badge {
     font-size: 10px;
     font-weight: 900;
@@ -2055,520 +2055,434 @@
     border-radius: 999px;
   }
   .arena-card .mode-card-badge { background: linear-gradient(135deg, #00F5A0, #00D9FF); color: #04131A; }
-  .classic-card .mode-card-badge { background: rgba(57, 240, 120, 0.18); color: #8BFF62; border: 1px solid rgba(139, 255, 98, 0.45); }
+  .classic-card .mode-card-badge {
+    background: #182500;
+    color: #9BBC0F;
+    border-radius: 0;
+    font-family: Consolas, 'Lucida Console', monospace;
+    letter-spacing: 0.08em;
+  }
   .mode-card-title {
     font-size: 15px;
     font-weight: 900;
     letter-spacing: 0.04em;
     color: #F4F9FF;
   }
-  .classic-card .mode-card-title { color: #E8F7E9; }
+  .classic-card .mode-card-title {
+    color: #182500;
+    font-family: Consolas, 'Lucida Console', monospace;
+    letter-spacing: 0.05em;
+  }
   .mode-card-desc {
     font-size: 11px;
     line-height: 1.35;
     color: var(--text-dim);
   }
-  .classic-card .mode-card-desc { color: #9CB9A0; }
+  .classic-card .mode-card-desc {
+    color: #182500;
+    font-weight: 700;
+  }
 
   #classic-screen {
     position: fixed;
     inset: 0;
     z-index: 60;
     display: none;
-    flex-direction: column;
-    background: radial-gradient(circle at 50% 35%, #0B2413 0%, #06130D 75%);
-    color: #E8F7E9;
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    align-items: center;
+    justify-content: center;
+    background: #202328;
+    color: #182500;
+    font-family: Consolas, 'Lucida Console', 'Cascadia Mono', Monaco, monospace;
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
     overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
     touch-action: none;
     overscroll-behavior: none;
   }
-  .classic-shell {
+
+  /* Early-2000s Flat Matte Navy Handset Body (Zero 3D / Zero Glow) */
+  .classic-phone-unit {
     width: 100%;
-    max-width: 1260px;
-    height: 100%;
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: minmax(220px, 265px) minmax(0, 1fr) minmax(220px, 265px);
-    grid-template-rows: minmax(0, 1fr) auto;
-    gap: 14px 18px;
-    align-items: center;
-  }
-  .classic-panel {
-    background: rgba(7, 28, 11, 0.88);
-    border: 1px solid #1E5429;
-    border-radius: 16px;
-    padding: 16px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(139, 255, 98, 0.10);
+    max-width: 500px;
+    max-height: 100%;
+    background: #2B3444;
+    border: 3px solid #141922;
+    border-radius: 36px 36px 44px 44px;
+    padding: 12px 16px 16px;
     display: flex;
     flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
     gap: 12px;
   }
-  .classic-left-panel {
-    grid-column: 1;
-    grid-row: 1;
-    align-self: stretch;
-    justify-content: space-between;
-  }
-  .classic-logo {
-    font-size: 24px;
-    font-weight: 900;
-    letter-spacing: 0.14em;
-    color: #39F078;
-    text-shadow: 0 0 14px rgba(57, 240, 120, 0.35);
-  }
-  .classic-mode-pill {
-    display: inline-block;
-    align-self: flex-start;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(57, 240, 120, 0.14);
-    border: 1px solid rgba(57, 240, 120, 0.45);
-    color: #8BFF62;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-  .classic-desc {
-    font-size: 13px;
-    line-height: 1.48;
-    color: #9CB9A0;
-  }
-  .classic-feature-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .classic-feature-list li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #E8F7E9;
-    padding: 7px 10px;
-    border-radius: 10px;
-    background: rgba(18, 57, 26, 0.45);
-    border: 1px solid rgba(57, 240, 120, 0.18);
-  }
-  .classic-feature-list li::before {
-    content: '■';
-    color: #39F078;
-    font-size: 10px;
-  }
-  .classic-btn {
-    min-height: 40px;
-    padding: 8px 14px;
-    border-radius: 11px;
-    border: 1px solid #266934;
-    background: rgba(18, 57, 26, 0.72);
-    color: #E8F7E9;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
-    touch-action: manipulation;
-  }
-  .classic-btn:hover { border-color: #39F078; background: rgba(25, 79, 36, 0.88); }
-  .classic-btn:active { transform: scale(0.96); }
-  .classic-btn.primary {
-    background: linear-gradient(135deg, #39F078 0%, #8BFF62 100%);
-    color: #06130D;
-    border-color: #C3FFA1;
-    font-weight: 900;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    box-shadow: 0 6px 20px rgba(57, 240, 120, 0.25);
-  }
-  .classic-btn.primary:hover { filter: brightness(1.06); }
-  .classic-btn.cyan {
-    border-color: rgba(0, 217, 255, 0.55);
-    color: #00D9FF;
-    background: rgba(0, 217, 255, 0.10);
-  }
-  .classic-center-col {
-    grid-column: 2;
-    grid-row: 1;
+
+  .classic-earpiece {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 10px;
-    min-width: 0;
-    min-height: 0;
-    height: 100%;
-  }
-  .classic-center-header {
+    gap: 4px;
     width: 100%;
-    max-width: 520px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    flex-shrink: 0;
   }
-  .classic-title {
-    font-size: 20px;
-    font-weight: 900;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: #E8F7E9;
-    font-family: 'Courier New', Consolas, monospace;
-  }
-  .classic-score-pills {
+  .classic-speaker-dots {
     display: flex;
+    gap: 6px;
+  }
+  .classic-speaker-dots i {
+    display: block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #141922;
+  }
+
+  /* Flat Silver-Gray Screen Surround Collar */
+  .classic-lcd-bezel {
+    width: 100%;
+    background: #B8BFC6;
+    border: 2px solid #181E27;
+    border-radius: 18px 18px 26px 26px;
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
     align-items: center;
     gap: 8px;
   }
-  .classic-pill {
-    padding: 5px 11px;
-    border-radius: 10px;
-    background: #071C0B;
-    border: 1px solid #1E5429;
-    font-family: 'Courier New', Consolas, monospace;
-    font-size: 13px;
-    font-weight: 700;
-    color: #9CB9A0;
+
+  /* Authentic #9BBC0F Monochrome Rectangular Nokia LCD */
+  .classic-lcd-screen {
+    width: 100%;
+    background-color: #9BBC0F;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(24, 37, 0, 0.065) 0px, rgba(24, 37, 0, 0.065) 1px, transparent 1px, transparent 3px),
+      repeating-linear-gradient(90deg, rgba(24, 37, 0, 0.065) 0px, rgba(24, 37, 0, 0.065) 1px, transparent 1px, transparent 3px);
+    border: 3px solid #182500;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    color: #182500;
   }
-  .classic-pill b { color: #8BFF62; font-size: 15px; margin-left: 4px; }
-  .classic-pill.best b { color: #FFCF55; }
-  .classic-board-wrap {
+
+  /* Top Bar: Small Snake title, Score, Best score */
+  .classic-lcd-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: #182500;
+    border-bottom: 2px solid #182500;
+    padding-bottom: 3px;
+    line-height: 1.1;
+  }
+  .classic-lcd-scores {
+    display: flex;
+    gap: 12px;
+    font-size: 13px;
+    font-weight: 900;
+  }
+
+  .classic-lcd-stage {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 8px;
-    border-radius: 16px;
-    background: #071C0B;
-    border: 2px solid #2A7B3B;
-    box-shadow: 0 0 28px rgba(57, 240, 120, 0.14), inset 0 0 18px rgba(0, 0, 0, 0.55);
+    background: transparent;
   }
+
   #classic-canvas {
     display: block;
-    background: #071C0B;
-    border-radius: 8px;
+    background: transparent;
     touch-action: none;
-    image-rendering: pixelated;
   }
-  .classic-overlay {
+
+  /* Monochrome Nokia LCD Menu / Game Over Screens */
+  .classic-lcd-view {
     position: absolute;
-    inset: 8px;
-    border-radius: 10px;
-    background: rgba(6, 19, 13, 0.90);
-    backdrop-filter: blur(4px);
+    inset: 0;
+    background-color: #9BBC0F;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(24, 37, 0, 0.065) 0px, rgba(24, 37, 0, 0.065) 1px, transparent 1px, transparent 3px),
+      repeating-linear-gradient(90deg, rgba(24, 37, 0, 0.065) 0px, rgba(24, 37, 0, 0.065) 1px, transparent 1px, transparent 3px);
+    border: 2px solid #182500;
     display: none;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 18px;
-    text-align: center;
-    gap: 12px;
-    z-index: 5;
+    justify-content: space-between;
+    padding: 7px 10px;
+    color: #182500;
+    z-index: 4;
   }
-  .classic-overlay.active { display: flex; }
-  .classic-overlay h2 {
-    margin: 0;
-    font-family: 'Courier New', Consolas, monospace;
-    font-size: 26px;
+  .classic-lcd-view.active {
+    display: flex;
+  }
+
+  .classic-lcd-view-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
     font-weight: 900;
-    letter-spacing: 0.1em;
-    color: #8BFF62;
+    letter-spacing: 0.06em;
+    border-bottom: 2px solid #182500;
+    padding-bottom: 2px;
+    margin-bottom: 3px;
     text-transform: uppercase;
   }
-  .classic-overlay p {
-    margin: 0;
-    font-size: 13px;
-    color: #9CB9A0;
-  }
-  .classic-diff-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    width: 100%;
-    max-width: 310px;
-  }
-  .classic-diff-btn {
-    padding: 9px 6px;
-    border-radius: 10px;
-    border: 1px solid #1E5429;
-    background: #071C0B;
-    color: #9CB9A0;
+  .classic-lcd-view-idx {
     font-size: 12px;
-    font-weight: 800;
-    cursor: pointer;
+    font-weight: 900;
+  }
+
+  .classic-lcd-menu-list {
     display: flex;
     flex-direction: column;
+    gap: 1px;
+    flex: 1;
+    justify-content: center;
+  }
+
+  .classic-lcd-item {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 4px 6px;
+    font-family: Consolas, 'Lucida Console', 'Cascadia Mono', Monaco, monospace;
+    font-size: 14px;
+    font-weight: 900;
+    color: #182500;
+    cursor: pointer;
+    display: flex;
     align-items: center;
-    gap: 2px;
+    justify-content: space-between;
+    line-height: 1.18;
     touch-action: manipulation;
   }
-  .classic-diff-btn small { font-size: 10px; font-weight: 600; opacity: 0.85; }
-  .classic-diff-btn.active {
-    border-color: #39F078;
-    background: rgba(57, 240, 120, 0.16);
-    color: #8BFF62;
-    box-shadow: 0 0 12px rgba(57, 240, 120, 0.20);
+  .classic-lcd-item.selected,
+  .classic-lcd-item:active {
+    background: #182500;
+    color: #9BBC0F;
   }
-  .classic-new-record {
+  .classic-lcd-item.disabled-row {
+    opacity: 0.52;
+  }
+
+  .classic-lcd-info-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+    font-weight: 900;
+    margin: 2px 0;
+  }
+  .classic-lcd-info-line {
+    display: flex;
+    justify-content: space-between;
+  }
+  .classic-lcd-banner-invert {
     display: none;
-    padding: 4px 12px;
-    border-radius: 999px;
-    background: rgba(255, 207, 85, 0.16);
-    border: 1px solid #FFCF55;
-    color: #FFCF55;
+    background: #182500;
+    color: #9BBC0F;
+    font-size: 11px;
+    font-weight: 900;
+    text-align: center;
+    padding: 2px 6px;
+    letter-spacing: 0.06em;
+  }
+
+  .classic-lcd-softbar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 2px solid #182500;
+    padding-top: 3px;
+    font-size: 12px;
+    font-weight: 900;
+    color: #182500;
+    line-height: 1.1;
+  }
+  .classic-lcd-meta {
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+  }
+
+  /* Center Navy Select Key inside Silver Collar (3310-inspired) */
+  .classic-collar-bar {
+    width: 54%;
+    min-height: 30px;
+    background: #2B3444;
+    border: 2px solid #141922;
+    border-radius: 14px;
+    color: #E2E6EC;
+    font-family: Consolas, 'Lucida Console', monospace;
     font-size: 12px;
     font-weight: 900;
     letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    touch-action: manipulation;
   }
-  .classic-overlay-stats {
+  .classic-collar-bar:active {
+    background: #1E2531;
+  }
+
+  /* Flat Physical Phone Keypad Area */
+  .classic-keypad {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .classic-softkeys-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 8px;
     width: 100%;
-    max-width: 280px;
   }
-  .classic-ov-stat {
-    background: #071C0B;
-    border: 1px solid #1E5429;
-    border-radius: 10px;
-    padding: 7px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .classic-ov-stat span { font-size: 10px; color: #9CB9A0; text-transform: uppercase; letter-spacing: 0.06em; }
-  .classic-ov-stat b { font-size: 16px; color: #8BFF62; font-family: 'Courier New', Consolas, monospace; }
-  .classic-ov-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    max-width: 300px;
-  }
-  .classic-ov-actions .classic-btn { flex: 1 1 120px; }
 
-  .classic-right-panel {
-    grid-column: 3;
-    grid-row: 1;
-    align-self: stretch;
-    justify-content: space-between;
-  }
-  .classic-stat-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .classic-stat-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 10px;
-    border-radius: 10px;
-    background: rgba(18, 57, 26, 0.42);
-    border: 1px solid rgba(57, 240, 120, 0.16);
-    font-size: 12px;
-    color: #9CB9A0;
-  }
-  .classic-stat-row b {
-    font-family: 'Courier New', Consolas, monospace;
-    font-size: 14px;
-    color: #E8F7E9;
-  }
-  .classic-stat-row.highlight b { color: #FFCF55; }
-  .classic-stat-row.green b { color: #8BFF62; }
-
-  .classic-desktop-bottom {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    padding: 6px 12px;
-  }
-  .classic-dpad-inline {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .classic-dir-btn {
-    width: 46px;
-    height: 42px;
-    border-radius: 10px;
-    border: 1px solid #266934;
-    background: #071C0B;
-    color: #8BFF62;
-    font-size: 17px;
+  .classic-softkey-btn,
+  .classic-key-btn {
+    background: #CBD1D8;
+    border: 2px solid #141922;
+    border-radius: 18px;
+    color: #141922;
+    font-family: Consolas, 'Lucida Console', monospace;
     font-weight: 900;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 5px;
     touch-action: manipulation;
   }
-  .classic-dir-btn:hover { border-color: #39F078; background: #12391A; }
-  .classic-dir-btn:active { transform: scale(0.92); background: #39F078; color: #06130D; }
-
-  .classic-mobile-top, .classic-mobile-bottom { display: none; }
-
-  /* Mobile Portrait Classic Layout */
-  @media (max-width: 959px) {
-    #classic-screen {
-      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-    }
-    .classic-shell {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    .classic-left-panel, .classic-right-panel, .classic-desktop-bottom, .classic-center-header {
-      display: none !important;
-    }
-    .classic-mobile-top {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-    .classic-mobile-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .classic-mobile-bar .classic-title { font-size: 15px; letter-spacing: 0.06em; }
-    .classic-mobile-icon-btn {
-      min-width: 40px;
-      min-height: 36px;
-      padding: 6px 10px;
-      border-radius: 10px;
-      border: 1px solid #266934;
-      background: #071C0B;
-      color: #E8F7E9;
-      font-size: 14px;
-      font-weight: 800;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-    .classic-mobile-scores {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .classic-mobile-scores .classic-pill { padding: 4px 10px; font-size: 12px; }
-    .classic-center-col {
-      flex: 1 1 auto;
-      width: 100%;
-      min-height: 0;
-      justify-content: center;
-    }
-    .classic-mobile-bottom {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      max-width: 420px;
-      gap: 10px;
-      flex-shrink: 0;
-      padding: 2px 4px;
-    }
-    .classic-dpad-cross {
-      display: grid;
-      grid-template-columns: repeat(3, 56px);
-      grid-template-rows: repeat(3, 46px);
-      gap: 4px;
-    }
-    .classic-dpad-cross .classic-dir-btn {
-      width: 56px;
-      height: 46px;
-      font-size: 20px;
-      border-radius: 12px;
-      border-color: #2E7D3F;
-      background: rgba(7, 28, 11, 0.96);
-    }
-    .classic-dpad-up { grid-column: 2; grid-row: 1; }
-    .classic-dpad-left { grid-column: 1; grid-row: 2; }
-    .classic-dpad-right { grid-column: 3; grid-row: 2; }
-    .classic-dpad-down { grid-column: 2; grid-row: 3; }
-    .classic-mobile-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      flex: 1;
-      max-width: 132px;
-    }
-    .classic-mobile-actions .classic-btn { min-height: 44px; font-size: 12px; padding: 8px 10px; }
+  .classic-softkey-btn:active,
+  .classic-key-btn:active {
+    background: #A9B2BC;
   }
 
-  /* Compact small phones (e.g. 320x700) */
-  @media (max-width: 360px), (max-height: 720px) and (max-width: 959px) {
-    .classic-dpad-cross {
-      grid-template-columns: repeat(3, 48px);
-      grid-template-rows: repeat(3, 40px);
-      gap: 3px;
-    }
-    .classic-dpad-cross .classic-dir-btn { width: 48px; height: 40px; font-size: 17px; }
-    .classic-mobile-actions .classic-btn { min-height: 38px; font-size: 11px; }
-    .classic-overlay h2 { font-size: 21px; }
+  .classic-softkey-btn {
+    min-height: 36px;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
-  /* Mobile Landscape (e.g. 844x390) */
-  @media (max-height: 540px) and (orientation: landscape) {
+  .classic-numpad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 48px);
+    gap: 8px 12px;
+    width: 100%;
+  }
+
+  .classic-key-btn {
+    height: 48px;
+    font-size: 16px;
+    border-radius: 22px;
+  }
+  .classic-key-btn small {
+    font-size: 12px;
+    font-weight: 800;
+    color: #3B4452;
+  }
+  .classic-key-btn.util {
+    background: #B4BCC6;
+    font-size: 12px;
+  }
+
+  .classic-key-up    { grid-column: 2; grid-row: 1; }
+  .classic-key-left  { grid-column: 1; grid-row: 2; }
+  .classic-key-ok    { grid-column: 2; grid-row: 2; background: #DCE1E7; }
+  .classic-key-right { grid-column: 3; grid-row: 2; }
+  .classic-key-rst   { grid-column: 1; grid-row: 3; }
+  .classic-key-down  { grid-column: 2; grid-row: 3; }
+  .classic-key-exit  { grid-column: 3; grid-row: 3; }
+
+  /* Mobile Portrait — Full Phone Handset Experience */
+  @media (max-width: 600px) {
     #classic-screen {
-      padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
     }
-    .classic-left-panel, .classic-right-panel, .classic-desktop-bottom, .classic-center-header {
-      display: none !important;
-    }
-    .classic-shell {
-      display: grid;
-      grid-template-columns: minmax(150px, 210px) minmax(0, 1fr) auto;
-      grid-template-rows: 1fr;
-      gap: 10px;
-      align-items: center;
-    }
-    .classic-mobile-top {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
+    .classic-phone-unit {
+      max-width: 100%;
       height: 100%;
-      width: 100%;
+      border-radius: 26px;
+      padding: 10px 12px 14px;
+      gap: 10px;
+    }
+    .classic-numpad-grid {
+      grid-template-rows: repeat(3, 56px);
+      gap: 9px 10px;
+    }
+    .classic-key-btn {
+      height: 56px;
+      font-size: 18px;
+    }
+    .classic-softkey-btn {
+      min-height: 40px;
+      font-size: 12px;
+    }
+  }
+
+  /* Compact Small Phones (e.g. 320x700) */
+  @media (max-width: 360px), (max-height: 700px) {
+    .classic-phone-unit {
+      padding: 8px 10px 10px;
       gap: 6px;
-      padding: 4px 0;
     }
-    .classic-mobile-scores { flex-direction: column; align-items: stretch; }
-    .classic-center-col { height: 100%; }
-    .classic-mobile-bottom {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      width: auto;
-      gap: 8px;
+    .classic-earpiece { display: none; }
+    .classic-lcd-bezel { padding: 7px 8px 8px; gap: 5px; }
+    .classic-collar-bar { min-height: 26px; font-size: 11px; }
+    .classic-softkey-btn { min-height: 32px; font-size: 11px; }
+    .classic-numpad-grid {
+      grid-template-rows: repeat(3, 42px);
+      gap: 6px 8px;
     }
-    .classic-dpad-cross {
-      grid-template-columns: repeat(3, 46px);
-      grid-template-rows: repeat(3, 40px);
-      gap: 3px;
-    }
-    .classic-dpad-cross .classic-dir-btn { width: 46px; height: 40px; font-size: 16px; }
-    .classic-mobile-actions {
+    .classic-key-btn { height: 42px; font-size: 14px; }
+    .classic-lcd-item { padding: 3px 5px; font-size: 12px; }
+  }
+
+  /* Landscape Handset Layout (e.g. 844x390) */
+  @media (max-height: 540px) and (orientation: landscape) {
+    .classic-phone-unit {
+      max-width: 820px;
+      height: 100%;
       flex-direction: row;
-      max-width: none;
-      width: 100%;
+      border-radius: 26px;
+      padding: 10px 14px;
+      gap: 14px;
     }
-    .classic-mobile-actions .classic-btn { min-height: 36px; padding: 6px 8px; font-size: 11px; flex: 1; }
+    .classic-earpiece, .classic-collar-bar { display: none; }
+    .classic-lcd-bezel {
+      flex: 1 1 auto;
+      width: auto;
+      height: 100%;
+      justify-content: center;
+      padding: 6px 8px;
+    }
+    .classic-lcd-screen {
+      height: 100%;
+      justify-content: space-between;
+    }
+    .classic-keypad {
+      width: 250px;
+      justify-content: center;
+    }
+    .classic-numpad-grid {
+      grid-template-rows: repeat(3, 44px);
+      gap: 6px;
+    }
+    .classic-key-btn { height: 44px; font-size: 14px; }
   }
 </style>
 </head>
@@ -2733,12 +2647,10 @@
           <button type="button" class="mode-select-card arena-card" data-action="start-game">
             <span class="mode-card-badge">ARENA MODE</span>
             <span class="mode-card-title">▶ PLAY ARENA</span>
-            <span class="mode-card-desc">Survive, fight AI snakes, collect power-ups, and grow.</span>
           </button>
           <button type="button" class="mode-select-card classic-card" data-action="open-classic-mode">
             <span class="mode-card-badge">CLASSIC MODE</span>
             <span class="mode-card-title">🐍 CLASSIC SNAKE</span>
-            <span class="mode-card-desc">The original Snake experience. Eat food, grow longer, and beat your record.</span>
           </button>
         </div>
         <button class="levels-play-btn" type="button" style="width:100%;min-height:46px;" data-action="open-screen" data-arg="levels">★ LEVELS CAMPAIGN (50)</button>
@@ -2969,13 +2881,21 @@
     </div>
     <button type="button" class="ad-watch-btn" style="width:auto;flex:none;" data-action="watch-bonus-coins">▶ Watch Ad (+75 Coins)</button>
   </div>
-  <div class="panel" id="rewards-power-refill-card" style="width:min(100%,1040px);display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:left;flex-wrap:wrap;">
-    <div>
-      <div style="font-size:16px;font-weight:900;color:var(--accent-2);">⚡ Refill Arena Powers</div>
-      <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">Powers never refill automatically. Watch a short rewarded video to earn +2 Ghost, +2 Magnet &amp; +2 Dash charges (or earn them from Missions).</div>
-      <div id="rewards-power-inventory" style="font-size:12px;font-weight:800;color:var(--accent);margin-top:6px;">Owned: 👻 1 &bull; 🧲 1 &bull; ⚡ 1</div>
+  <div class="panel" id="rewards-power-refill-card" style="width:min(100%,1040px);display:flex;flex-direction:column;align-items:stretch;gap:12px;text-align:left;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+      <div>
+        <div style="font-size:16px;font-weight:900;color:var(--accent-2);">⚡ Arena Power Shop</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">Buy Ghost, Magnet, or Dash charges anytime using your Coins, or earn them from Missions.</div>
+        <div id="rewards-power-inventory" style="font-size:12px;font-weight:800;color:var(--accent);margin-top:6px;">Owned: 👻 1 &bull; 🧲 1 &bull; ⚡ 1</div>
+      </div>
+      <button type="button" class="ad-watch-btn" id="rewards-power-refill-btn" style="width:auto;flex:none;" data-action="watch-power-refill">▶ Watch Ad (+2 Each Power)</button>
     </div>
-    <button type="button" class="ad-watch-btn" id="rewards-power-refill-btn" style="width:auto;flex:none;" data-action="watch-power-refill">▶ Watch Ad (+2 Each Power)</button>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
+      <button type="button" class="menu-secondary" style="min-height:42px;font-size:12px;font-weight:800;" data-action="buy-power-coins" data-arg="ghost">👻 +1 Ghost · 40 Coins</button>
+      <button type="button" class="menu-secondary" style="min-height:42px;font-size:12px;font-weight:800;" data-action="buy-power-coins" data-arg="magnet">🧲 +1 Magnet · 40 Coins</button>
+      <button type="button" class="menu-secondary" style="min-height:42px;font-size:12px;font-weight:800;" data-action="buy-power-coins" data-arg="dash">⚡ +1 Dash · 40 Coins</button>
+      <button type="button" class="play-btn" style="min-height:42px;font-size:12px;padding:6px 10px;" data-action="buy-power-coins" data-arg="pack">✦ Pack (+1 Each) · 100c</button>
+    </div>
   </div>
   <div class="ad-banner-slot" id="banner-slot-rewards">
     <div><span class="ad-badge-pill">AdMob Banner</span> <span class="banner-status-text">Google Test Banner Ready</span></div>
@@ -3195,6 +3115,11 @@
     <h2>PAUSED</h2>
     <p>Catch your breath. The Neon Abyss awaits.</p>
     <div id="pause-power-inventory" style="font-size:12px;font-weight:800;color:var(--accent-2);margin-bottom:8px;">Powers: 👻 1 &bull; 🧲 1 &bull; ⚡ 1</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;margin-bottom:8px;">
+      <button type="button" class="menu-secondary" style="min-height:38px;font-size:11px;padding:4px;" data-action="buy-power-coins" data-arg="ghost">👻 +1 (40c)</button>
+      <button type="button" class="menu-secondary" style="min-height:38px;font-size:11px;padding:4px;" data-action="buy-power-coins" data-arg="magnet">🧲 +1 (40c)</button>
+      <button type="button" class="menu-secondary" style="min-height:38px;font-size:11px;padding:4px;" data-action="buy-power-coins" data-arg="dash">⚡ +1 (40c)</button>
+    </div>
     <div class="modal-actions">
       <button type="button" class="play-btn" style="min-height:48px;font-size:16px;" data-action="toggle-pause">Resume Game</button>
       <button type="button" class="ad-watch-btn" id="pause-power-refill-btn" data-action="watch-power-refill">▶ Watch Ad (+2 Each Power)</button>
@@ -3313,137 +3238,180 @@
 </div>
 
 <!-- ============================================================
-     CLASSIC SNAKE MODE (NOKIA 3310 INSPIRED)
+     CLASSIC SNAKE MODE — AUTHENTIC MONOCHROME LCD HANDSET
      ============================================================ -->
 <div id="classic-screen" role="region" aria-label="Classic Snake Mode">
-  <div class="classic-shell">
-    <!-- Mobile Top Header -->
-    <div class="classic-mobile-top">
-      <div class="classic-mobile-bar">
-        <button type="button" class="classic-mobile-icon-btn" data-action="classic-back-to-menu" aria-label="Back to mode selection">←</button>
-        <span class="classic-title">CLASSIC SNAKE</span>
-        <div style="display:flex;gap:6px;">
-          <button type="button" class="classic-mobile-icon-btn" id="classic-mob-sound-btn" data-action="classic-toggle-sound" aria-label="Toggle classic sound">🔊</button>
-          <button type="button" class="classic-mobile-icon-btn" id="classic-mob-pause-btn" data-action="classic-toggle-pause" aria-label="Pause classic game">⏸</button>
-        </div>
-      </div>
-      <div class="classic-mobile-scores">
-        <div class="classic-pill">SCORE <b id="classic-mob-score">0</b></div>
-        <div class="classic-pill best">BEST <b id="classic-mob-best">0</b></div>
-        <div class="classic-pill">SPD <b id="classic-mob-speed">1.0x</b></div>
-      </div>
+  <div class="classic-phone-unit">
+    <!-- Subtle earpiece speaker dots (no brand logos) -->
+    <div class="classic-earpiece" aria-hidden="true">
+      <div class="classic-speaker-dots"><i></i><i></i><i></i><i></i><i></i></div>
     </div>
 
-    <!-- Desktop Left Panel -->
-    <aside class="classic-panel classic-left-panel">
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <div class="classic-logo">SLYTHOX</div>
-        <span class="classic-mode-pill">Classic Mode</span>
-        <p class="classic-desc">Pure Nokia 3310-inspired grid Snake. No AI, no power-ups — just sharp reflexes and endless arcade tension.</p>
-        <ul class="classic-feature-list">
-          <li>Simple Gameplay</li>
-          <li>Endless Fun</li>
-          <li>Beat Your High Score</li>
-        </ul>
-      </div>
-      <button type="button" class="classic-btn" data-action="classic-back-to-menu">← Back to Mode Selection</button>
-    </aside>
-
-    <!-- Center Game Board -->
-    <main class="classic-center-col">
-      <div class="classic-center-header">
-        <span class="classic-title">CLASSIC SNAKE</span>
-        <div class="classic-score-pills">
-          <div class="classic-pill">SCORE <b id="classic-score-val">0</b></div>
-          <div class="classic-pill best">BEST <b id="classic-best-val">0</b></div>
-        </div>
-      </div>
-
-      <div class="classic-board-wrap" id="classic-board-wrap">
-        <canvas id="classic-canvas" width="420" height="420"></canvas>
-
-        <!-- Start Screen Overlay -->
-        <div class="classic-overlay active" id="classic-start-overlay">
-          <h2>CLASSIC SNAKE</h2>
-          <p>Choose your speed and eat pixel fruit to grow.</p>
-          <div class="classic-diff-row" role="group" aria-label="Classic Difficulty">
-            <button type="button" class="classic-diff-btn" data-classic-diff="easy" data-action="classic-set-diff" data-arg="easy">EASY<small>Slower</small></button>
-            <button type="button" class="classic-diff-btn active" data-classic-diff="normal" data-action="classic-set-diff" data-arg="normal">NORMAL<small>Balanced</small></button>
-            <button type="button" class="classic-diff-btn" data-classic-diff="hard" data-action="classic-set-diff" data-arg="hard">HARD<small>Fast</small></button>
-          </div>
-          <div class="classic-pill best">BEST SCORE <b id="classic-start-best">0</b></div>
-          <div class="classic-ov-actions">
-            <button type="button" class="classic-btn primary" id="classic-play-btn" data-action="classic-start-play">▶ PLAY</button>
+    <!-- Matte silver-gray LCD bezel -->
+    <div class="classic-lcd-bezel">
+      <div class="classic-lcd-screen">
+        <!-- Top LCD Header: Small Snake title, Score, Best -->
+        <div class="classic-lcd-header">
+          <span id="classic-top-title">SNAKE</span>
+          <div class="classic-lcd-scores">
+            <span>SCORE:<b id="classic-score-val">0</b></span>
+            <span>BEST:<b id="classic-best-val">0</b></span>
           </div>
         </div>
 
-        <!-- Pause Overlay -->
-        <div class="classic-overlay" id="classic-pause-overlay">
-          <h2>PAUSED</h2>
-          <p>Take a breather. Ready to continue?</p>
-          <div class="classic-ov-actions">
-            <button type="button" class="classic-btn primary" data-action="classic-resume">▶ Resume</button>
-            <button type="button" class="classic-btn" data-action="classic-restart">↻ Restart</button>
-            <button type="button" class="classic-btn cyan" data-action="classic-exit-to-classic-menu">← Classic Menu</button>
+        <!-- Center Monochrome Rectangular LCD Playfield & Retro Menus -->
+        <div class="classic-lcd-stage" id="classic-board-wrap">
+          <canvas id="classic-canvas" width="384" height="256"></canvas>
+
+          <!-- 1. Nokia-Style Start Menu -->
+          <div class="classic-lcd-view active" id="classic-start-overlay">
+            <div class="classic-lcd-view-title">
+              <span>SNAKE</span>
+              <span class="classic-lcd-view-idx" id="classic-menu-idx">1-1</span>
+            </div>
+            <div class="classic-lcd-menu-list" id="classic-main-menu-list">
+              <button type="button" class="classic-lcd-item selected" data-classic-menu-idx="0" data-action="classic-menu-activate" data-arg="0">
+                <span>1. New Game</span>
+              </button>
+              <button type="button" class="classic-lcd-item disabled-row" id="classic-continue-row" data-classic-menu-idx="1" data-action="classic-menu-activate" data-arg="1">
+                <span>2. Continue</span>
+              </button>
+              <button type="button" class="classic-lcd-item" data-classic-menu-idx="2" data-action="classic-menu-activate" data-arg="2">
+                <span>3. High Scores</span>
+              </button>
+              <button type="button" class="classic-lcd-item" data-classic-menu-idx="3" data-action="classic-menu-activate" data-arg="3">
+                <span id="classic-menu-diff-label">4. Difficulty: Normal</span>
+              </button>
+              <button type="button" class="classic-lcd-item" data-classic-menu-idx="4" data-action="classic-menu-activate" data-arg="4">
+                <span id="classic-menu-sound-label">5. Sound: On</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. High Scores LCD View -->
+          <div class="classic-lcd-view" id="classic-scores-overlay">
+            <div class="classic-lcd-view-title">
+              <span>HIGH SCORES</span>
+              <span class="classic-lcd-view-idx">TOP</span>
+            </div>
+            <div class="classic-lcd-info-block">
+              <div class="classic-lcd-info-line"><span>Best Score:</span><span id="classic-hs-best">0</span></div>
+              <div class="classic-lcd-info-line"><span>Easy / Normal:</span><span id="classic-hs-easy-norm">0 / 0</span></div>
+              <div class="classic-lcd-info-line"><span>Hard / Games:</span><span id="classic-hs-hard-games">0 / 0</span></div>
+            </div>
+            <button type="button" class="classic-lcd-item selected" data-action="classic-exit-to-classic-menu">
+              <span>1. Back</span>
+            </button>
+          </div>
+
+          <!-- 3. Difficulty LCD Submenu -->
+          <div class="classic-lcd-view" id="classic-diff-overlay">
+            <div class="classic-lcd-view-title">
+              <span>DIFFICULTY</span>
+              <span class="classic-lcd-view-idx" id="classic-diff-idx">4-2</span>
+            </div>
+            <div class="classic-lcd-menu-list" id="classic-diff-menu-list">
+              <button type="button" class="classic-lcd-item" data-classic-diff-idx="0" data-action="classic-set-diff" data-arg="easy">
+                <span>1. Easy</span><span id="classic-diff-mark-easy"></span>
+              </button>
+              <button type="button" class="classic-lcd-item selected" data-classic-diff-idx="1" data-action="classic-set-diff" data-arg="normal">
+                <span>2. Normal</span><span id="classic-diff-mark-normal">*</span>
+              </button>
+              <button type="button" class="classic-lcd-item" data-classic-diff-idx="2" data-action="classic-set-diff" data-arg="hard">
+                <span>3. Hard</span><span id="classic-diff-mark-hard"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4. Pause LCD Screen -->
+          <div class="classic-lcd-view" id="classic-pause-overlay">
+            <div class="classic-lcd-view-title">
+              <span>PAUSED</span>
+              <span class="classic-lcd-view-idx" id="classic-pause-idx">1-1</span>
+            </div>
+            <div class="classic-lcd-menu-list" id="classic-pause-menu-list">
+              <button type="button" class="classic-lcd-item selected" data-classic-pause-idx="0" data-action="classic-resume">
+                <span>1. Continue</span>
+              </button>
+              <button type="button" class="classic-lcd-item" data-classic-pause-idx="1" data-action="classic-restart">
+                <span>2. Restart</span>
+              </button>
+              <button type="button" class="classic-lcd-item" data-classic-pause-idx="2" data-action="classic-pause-to-menu">
+                <span>3. Main Menu</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 5. Game Over LCD Screen -->
+          <div class="classic-lcd-view" id="classic-gameover-overlay">
+            <div class="classic-lcd-view-title">
+              <span>GAME OVER</span>
+            </div>
+            <div class="classic-lcd-banner-invert" id="classic-new-record-badge">NEW HIGH SCORE!</div>
+            <div class="classic-lcd-info-block">
+              <div class="classic-lcd-info-line"><span>Score:</span><span id="classic-go-score">0</span></div>
+              <div class="classic-lcd-info-line"><span>Best:</span><span id="classic-go-best">0</span></div>
+            </div>
+            <div class="classic-lcd-menu-list" id="classic-go-menu-list" style="flex:0;">
+              <button type="button" class="classic-lcd-item selected" id="classic-play-again-btn" data-classic-go-idx="0" data-action="classic-restart">
+                <span>1. Play Again</span>
+              </button>
+              <button type="button" class="classic-lcd-item" data-classic-go-idx="1" data-action="classic-exit-to-classic-menu">
+                <span>2. Main Menu</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 6. Monochrome LCD Exit Confirmation (No Neon Modal!) -->
+          <div class="classic-lcd-view" id="classic-exit-overlay">
+            <div class="classic-lcd-view-title">
+              <span>EXIT SNAKE?</span>
+            </div>
+            <div class="classic-lcd-menu-list" style="justify-content:center;">
+              <button type="button" class="classic-lcd-item selected" data-classic-exit-idx="0" data-action="classic-cancel-exit">
+                <span>1. Continue Game</span>
+              </button>
+              <button type="button" class="classic-lcd-item" data-classic-exit-idx="1" data-action="classic-confirm-exit">
+                <span>2. Exit to Slythox</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- Game Over Overlay -->
-        <div class="classic-overlay" id="classic-gameover-overlay">
-          <h2>GAME OVER</h2>
-          <div class="classic-new-record" id="classic-new-record-badge">★ NEW RECORD!</div>
-          <div class="classic-overlay-stats">
-            <div class="classic-ov-stat"><span>Final Score</span><b id="classic-go-score">0</b></div>
-            <div class="classic-ov-stat"><span>Best Score</span><b id="classic-go-best" style="color:#FFCF55;">0</b></div>
-            <div class="classic-ov-stat"><span>Length</span><b id="classic-go-len">3</b></div>
-            <div class="classic-ov-stat"><span>Food Eaten</span><b id="classic-go-food">0</b></div>
-          </div>
-          <div class="classic-ov-actions">
-            <button type="button" class="classic-btn primary" data-action="classic-restart">▶ Play Again</button>
-            <button type="button" class="classic-btn" data-action="classic-exit-to-classic-menu">← Classic Menu</button>
-          </div>
+        <!-- Bottom LCD Softkey Labels -->
+        <div class="classic-lcd-softbar">
+          <span id="classic-soft-left-lbl">Select</span>
+          <span class="classic-lcd-meta" id="classic-lcd-status">NRM · SND ON</span>
+          <span id="classic-soft-right-lbl">Exit</span>
         </div>
       </div>
-    </main>
 
-    <!-- Desktop Right Panel -->
-    <aside class="classic-panel classic-right-panel">
-      <div class="classic-stat-grid">
-        <div class="classic-stat-row highlight"><span>Best Score</span><b id="classic-rp-best">0</b></div>
-        <div class="classic-stat-row green"><span>Current Score</span><b id="classic-rp-score">0</b></div>
-        <div class="classic-stat-row"><span>Current Speed</span><b id="classic-rp-speed">1.0x</b></div>
-        <div class="classic-stat-row"><span>Longest Snake</span><b id="classic-rp-longest">3</b></div>
-        <div class="classic-stat-row"><span>Total Food Eaten</span><b id="classic-rp-total-food">0</b></div>
-        <div class="classic-stat-row"><span>Games Played</span><b id="classic-rp-games">0</b></div>
-        <div class="classic-stat-row"><span>Highest Difficulty</span><b id="classic-rp-highdiff">None</b></div>
-      </div>
-      <button type="button" class="classic-btn" id="classic-desk-sound-btn" data-action="classic-toggle-sound">🔊 Sound: ON</button>
-    </aside>
+      <!-- Center Navy Select Bar on Silver Collar -->
+      <button type="button" class="classic-collar-bar" id="classic-collar-btn" data-action="classic-soft-left">— SELECT —</button>
+    </div>
 
-    <!-- Desktop Bottom Controls -->
-    <footer class="classic-desktop-bottom">
-      <div class="classic-dpad-inline" aria-label="Directional Controls">
-        <button type="button" class="classic-dir-btn" data-classic-dir="left" aria-label="Left">◀</button>
-        <button type="button" class="classic-dir-btn" data-classic-dir="up" aria-label="Up">▲</button>
-        <button type="button" class="classic-dir-btn" data-classic-dir="down" aria-label="Down">▼</button>
-        <button type="button" class="classic-dir-btn" data-classic-dir="right" aria-label="Right">▶</button>
+    <!-- Physical Tactile Keypad -->
+    <div class="classic-keypad">
+      <div class="classic-softkeys-row">
+        <button type="button" class="classic-softkey-btn" id="classic-soft-left-btn" data-action="classic-toggle-pause" aria-label="Pause or Resume">
+          <span id="classic-pause-key-lbl">Pause</span>
+        </button>
+        <button type="button" class="classic-softkey-btn" data-action="classic-restart" aria-label="Restart">
+          <span>Restart</span>
+        </button>
+        <button type="button" class="classic-softkey-btn" id="classic-soft-right-btn" data-action="classic-soft-right" aria-label="Back or Exit">
+          <span id="classic-soft-right-key">Exit</span>
+        </button>
       </div>
-      <button type="button" class="classic-btn" data-action="classic-toggle-pause">⏸ Pause (Space)</button>
-      <button type="button" class="classic-btn primary" data-action="classic-restart">↻ Play Again</button>
-      <button type="button" class="classic-btn" data-action="classic-back-to-menu">← Mode Select (Esc)</button>
-    </footer>
 
-    <!-- Mobile Bottom D-Pad & Actions -->
-    <div class="classic-mobile-bottom">
-      <div class="classic-dpad-cross" aria-label="Mobile D-Pad">
-        <button type="button" class="classic-dir-btn classic-dpad-up" data-classic-dir="up" aria-label="Up">▲</button>
-        <button type="button" class="classic-dir-btn classic-dpad-left" data-classic-dir="left" aria-label="Left">◀</button>
-        <button type="button" class="classic-dir-btn classic-dpad-right" data-classic-dir="right" aria-label="Right">▶</button>
-        <button type="button" class="classic-dir-btn classic-dpad-down" data-classic-dir="down" aria-label="Down">▼</button>
-      </div>
-      <div class="classic-mobile-actions">
-        <button type="button" class="classic-btn primary" id="classic-mob-playpause-btn" data-action="classic-mob-playpause">⏯ Pause</button>
-        <button type="button" class="classic-btn" data-action="classic-restart">↻ Restart</button>
+      <div class="classic-numpad-grid" aria-label="Phone Directional Keypad">
+        <button type="button" class="classic-key-btn classic-key-up" data-classic-dir="up" aria-label="Up"><small>2</small> ▲</button>
+        <button type="button" class="classic-key-btn classic-key-left" data-classic-dir="left" aria-label="Left"><small>4</small> ◀</button>
+        <button type="button" class="classic-key-btn classic-key-ok" data-action="classic-key-ok" aria-label="Select or Pause"><small>5</small> ●</button>
+        <button type="button" class="classic-key-btn classic-key-right" data-classic-dir="right" aria-label="Right"><small>6</small> ▶</button>
+        <button type="button" class="classic-key-btn util classic-key-rst" data-action="classic-exit-to-classic-menu" aria-label="Classic Menu">Menu</button>
+        <button type="button" class="classic-key-btn classic-key-down" data-classic-dir="down" aria-label="Down"><small>8</small> ▼</button>
+        <button type="button" class="classic-key-btn util classic-key-exit" data-action="classic-back-to-menu" aria-label="Exit Classic Mode">Exit</button>
       </div>
     </div>
   </div>

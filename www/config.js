@@ -235,3 +235,28 @@ window.LEVELS_CONFIG = Object.freeze({
   WORLDS: LEVELS_WORLDS,
   LEVELS: LEVELS_TABLE
 });
+
+window.CLASSIC_CONFIG = Object.freeze({
+  WORLD_W: 384,
+  WORLD_H: 256,
+  WALL_INSET: 2,
+  SEG_SPACING: 4.5,
+  INITIAL_GROWTH_UNITS: 4,
+  SEGMENTS_PER_GROWTH_UNIT: 3,
+  HEAD_RADIUS: 6.2,
+  BODY_RADIUS: 5.4,
+  NORMAL_FOOD_RADIUS: 6.2,
+  NORMAL_FOOD_SCORE: 10,
+  NORMAL_FOOD_GROWTH: 1,
+  BONUS_FOOD_RADIUS: 11.5,
+  BONUS_FOOD_SCORE: 50,
+  BONUS_FOOD_GROWTH: 5,
+  BONUS_SPAWN_INTERVAL_MS: 10000,
+  BONUS_DURATION_MS: 5000,
+  TURN_RADIUS: 15.5,
+  DIFFICULTY_SPEEDS: Object.freeze({
+    easy:   Object.freeze({ baseSpeed: 76,  speedPerFood: 1.2, maxSpeed: 128 }),
+    normal: Object.freeze({ baseSpeed: 100, speedPerFood: 1.5, maxSpeed: 162 }),
+    hard:   Object.freeze({ baseSpeed: 126, speedPerFood: 1.7, maxSpeed: 192 })
+  })
+});

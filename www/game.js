@@ -2555,8 +2555,8 @@ const AdManager = {
     if (powerRefillBtn) powerRefillBtn.style.display = 'none';
     const powerRefillCard = document.getElementById('rewards-power-refill-card');
     if (powerRefillCard) {
-      const descEl = powerRefillCard.querySelector('div > div:nth-child(2)');
-      if (descEl) descEl.textContent = 'Powers never refill automatically. Complete Daily, Weekly, and Elite Missions to earn more Ghost, Magnet & Dash charges.';
+      const descEl = powerRefillCard.querySelector('div > div > div:nth-child(2)');
+      if (descEl) descEl.textContent = 'Buy Ghost, Magnet, or Dash charges anytime using your Coins, or earn them from Daily, Weekly, and Elite Missions.';
     }
     const pausePowerRefillBtn = document.getElementById('pause-power-refill-btn');
     if (pausePowerRefillBtn) pausePowerRefillBtn.style.display = 'none';
@@ -3987,6 +3987,44 @@ function watchRewardedPowerPack(singleAbility = null, onComplete = null) {
   });
 }
 
+const POWER_COIN_PRICES = Object.freeze({ ghost: 40, magnet: 40, dash: 40, pack: 100 });
+
+function buyPowerWithCoins(target, resumeAfter = false) {
+  if (!profileData) return false;
+  const key = target === 'pack' ? 'pack' : (ABILITY_CONFIG[target] ? target : null);
+  if (!key) return false;
+  const price = POWER_COIN_PRICES[key];
+  const balance = Math.max(0, Math.floor(Number(profileData.coins) || 0));
+  if (balance < price) {
+    showGlobalToast(`Need ${price} Coins (You have ${balance})`);
+    return false;
+  }
+  profileData.coins = balance - price;
+  if (key === 'pack') {
+    addAbilityCharges({ ghost: 1, magnet: 1, dash: 1 });
+    showGlobalToast(`⚡ Bought Power Pack (+1 Each) for ${price} Coins!`);
+  } else {
+    const cfg = ABILITY_CONFIG[key];
+    addAbilityCharges({ [key]: 1 });
+    if (isGameRunning && !isGameOver) {
+      showIngameQuestToast('POWER BOUGHT', `${cfg.icon} +1 ${cfg.label} (-${price} Coins)`);
+    } else {
+      showGlobalToast(`${cfg.icon} Bought +1 ${cfg.label} for ${price} Coins!`);
+    }
+  }
+  saveProfileData();
+  refreshMenuHeaderUI();
+  refreshAbilityChargeUI();
+  const statCoinsEl = document.getElementById('stat-coins');
+  if (statCoinsEl) statCoinsEl.textContent = profileData.coins.toLocaleString();
+  if (typeof renderDailyRewardsScreen === 'function') renderDailyRewardsScreen();
+  sfxReward();
+  if (resumeAfter && abilityRefillPausedGame) {
+    closeAbilityRefillModalAndResume();
+  }
+  return true;
+}
+
 function promptRefillAbilityDuringMatch(name) {
   const ability = ABILITY_CONFIG[name];
   if (!ability || !isGameRunning || isPaused || isGameOver || !player.alive) return;
@@ -4001,12 +4039,20 @@ function promptRefillAbilityDuringMatch(name) {
   CrazyGamesBridge.gameplayStop();
   updateAbilityButtons(pauseStartTime);
 
+  const price = POWER_COIN_PRICES[name] || 40;
+  const balance = profileData ? Math.max(0, Math.floor(Number(profileData.coins) || 0)) : 0;
+
   if (AdManager.isWebAdsDisabled()) {
     showConfirmModal(
       `Out of ${ability.label} Charges`,
-      `You have 0 ${ability.icon} ${ability.label} charges left. Powers do not refill automatically — complete Daily, Weekly, or Elite Missions to earn more!`,
+      `You have 0 ${ability.icon} ${ability.label} charges left. Buy +1 ${ability.label} for ${price} Coins (Balance: ${balance} Coins), or earn more from Missions.`,
       [
-        { label: 'Resume Match', primary: true, onClick: closeAbilityRefillModalAndResume }
+        {
+          label: `Buy +1 ${ability.label} (${price} Coins)`,
+          primary: true,
+          onClick: () => { buyPowerWithCoins(name, true); }
+        },
+        { label: 'Resume Match', primary: false, onClick: closeAbilityRefillModalAndResume }
       ]
     );
     return;
@@ -4014,11 +4060,16 @@ function promptRefillAbilityDuringMatch(name) {
 
   showConfirmModal(
     `Out of ${ability.label} Charges`,
-    `You have 0 ${ability.icon} ${ability.label} charges left. Powers do not refill automatically — watch a short rewarded ad for +2 ${ability.label} charges now, or earn more from Missions!`,
+    `You have 0 ${ability.icon} ${ability.label} charges left. Buy +1 ${ability.label} for ${price} Coins (Balance: ${balance} Coins), or watch a short ad for +2 charges!`,
     [
       {
-        label: `▶ Watch Ad (+2 ${ability.label})`,
+        label: `Buy +1 ${ability.label} (${price} Coins)`,
         primary: true,
+        onClick: () => { buyPowerWithCoins(name, true); }
+      },
+      {
+        label: `▶ Watch Ad (+2 ${ability.label})`,
+        primary: false,
         onClick: () => {
           const modal = document.getElementById('confirm-modal');
           if (modal) modal.style.display = 'none';
@@ -6985,6 +7036,9 @@ function initInput() {
       case 'watch-power-refill':
         watchRewardedPowerPack();
         break;
+      case 'buy-power-coins':
+        buyPowerWithCoins(arg, false);
+        break;
       case 'set-mission-tier':
         setMissionTier(arg);
         break;
@@ -7051,8 +7105,11 @@ function initInput() {
       case 'classic-back-to-menu':
         if (typeof ClassicMode !== 'undefined') ClassicMode.requestExitToModeSelect();
         break;
+      case 'classic-menu-activate':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.activateMainMenuIndex(Number(arg) || 0);
+        break;
       case 'classic-set-diff':
-        if (typeof ClassicMode !== 'undefined') ClassicMode.setDifficulty(arg);
+        if (typeof ClassicMode !== 'undefined') ClassicMode.setDifficulty(arg, true);
         break;
       case 'classic-start-play':
         if (typeof ClassicMode !== 'undefined') ClassicMode.startMatch();
@@ -7060,11 +7117,14 @@ function initInput() {
       case 'classic-toggle-pause':
         if (typeof ClassicMode !== 'undefined') ClassicMode.togglePause();
         break;
-      case 'classic-mob-playpause':
-        if (typeof ClassicMode !== 'undefined') {
-          if (ClassicMode.state === 'start' || ClassicMode.state === 'gameover') ClassicMode.startMatch();
-          else ClassicMode.togglePause();
-        }
+      case 'classic-key-ok':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.handleOkKey();
+        break;
+      case 'classic-soft-left':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.handleSoftLeft();
+        break;
+      case 'classic-soft-right':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.handleSoftRight();
         break;
       case 'classic-resume':
         if (typeof ClassicMode !== 'undefined') ClassicMode.resume();
@@ -7072,8 +7132,17 @@ function initInput() {
       case 'classic-restart':
         if (typeof ClassicMode !== 'undefined') ClassicMode.startMatch();
         break;
+      case 'classic-pause-to-menu':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.pauseToMainMenu();
+        break;
       case 'classic-exit-to-classic-menu':
-        if (typeof ClassicMode !== 'undefined') ClassicMode.showStartScreen();
+        if (typeof ClassicMode !== 'undefined') ClassicMode.showStartScreen(false);
+        break;
+      case 'classic-cancel-exit':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.cancelExitPrompt();
+        break;
+      case 'classic-confirm-exit':
+        if (typeof ClassicMode !== 'undefined') ClassicMode.confirmExitToModes();
         break;
       case 'classic-toggle-sound':
         if (typeof ClassicMode !== 'undefined') ClassicMode.toggleSound();
@@ -7159,6 +7228,9 @@ function initInput() {
   });
 
   window.addEventListener('keyup', (e) => {
+    if (typeof ClassicMode !== 'undefined' && ClassicMode.active && typeof ClassicMode.handleKeyUp === 'function') {
+      ClassicMode.handleKeyUp(e);
+    }
     const code = e.code || '';
     if (code === 'ArrowLeft' || code === 'KeyA') keys.left = false;
     if (code === 'ArrowRight' || code === 'KeyD') keys.right = false;
@@ -11211,53 +11283,95 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================================
-// §11  CLASSIC MODE (NOKIA 3310 INSPIRED)
+// §11  CLASSIC MODE — SMOOTH FREE MOVEMENT + NOKIA LCD UI
 // ============================================================
 const ClassicMode = (() => {
   const STORAGE_KEY = 'slythox_classic_v1';
-  const GRID_SIZE = 20;
-  const DIFF_CONFIG = {
-    easy:   { label: 'Easy',   baseMs: 185, minMs: 105, dropPerFood: 2.5 },
-    normal: { label: 'Normal', baseMs: 140, minMs: 72,  dropPerFood: 2.5 },
-    hard:   { label: 'Hard',   baseMs: 105, minMs: 54,  dropPerFood: 2.2 }
+  const CFG = window.CLASSIC_CONFIG || {};
+  const WORLD_W = CFG.WORLD_W || 384;
+  const WORLD_H = CFG.WORLD_H || 256;
+  const WALL_INSET = CFG.WALL_INSET || 2;
+  const SEG_SPACING = CFG.SEG_SPACING || 4.5;
+  const INITIAL_GROWTH_UNITS = CFG.INITIAL_GROWTH_UNITS || 4;
+  const SEGMENTS_PER_GROWTH_UNIT = CFG.SEGMENTS_PER_GROWTH_UNIT || 3;
+  const HEAD_RADIUS = CFG.HEAD_RADIUS || 6.2;
+  const BODY_RADIUS = CFG.BODY_RADIUS || 5.4;
+  const NORMAL_FOOD_RADIUS = CFG.NORMAL_FOOD_RADIUS || 6.2;
+  const NORMAL_FOOD_SCORE = CFG.NORMAL_FOOD_SCORE || 10;
+  const NORMAL_FOOD_GROWTH = CFG.NORMAL_FOOD_GROWTH || 1;
+  const BONUS_FOOD_RADIUS = CFG.BONUS_FOOD_RADIUS || 11.5;
+  const BONUS_FOOD_SCORE = CFG.BONUS_FOOD_SCORE || 50;
+  const BONUS_FOOD_GROWTH = CFG.BONUS_FOOD_GROWTH || 5;
+  const BONUS_SPAWN_INTERVAL_MS = CFG.BONUS_SPAWN_INTERVAL_MS || 10000;
+  const BONUS_DURATION_MS = CFG.BONUS_DURATION_MS || 5000;
+  const TURN_RADIUS = CFG.TURN_RADIUS || 15.5;
+  const NECK_SKIP_POINTS = 7;
+
+  const LCD_BG = '#9BBC0F';
+  const LCD_GHOST = '#87A60D';
+  const LCD_INK = '#182500';
+
+  const DIFF_ORDER = ['easy', 'normal', 'hard'];
+  const DIFF_SPEEDS = CFG.DIFFICULTY_SPEEDS || {
+    easy:   { baseSpeed: 76,  speedPerFood: 1.2, maxSpeed: 128 },
+    normal: { baseSpeed: 100, speedPerFood: 1.5, maxSpeed: 162 },
+    hard:   { baseSpeed: 126, speedPerFood: 1.7, maxSpeed: 192 }
   };
-  const DIRS = {
-    up:    { x: 0,  y: -1, opp: 'down' },
-    down:  { x: 0,  y: 1,  opp: 'up' },
-    left:  { x: -1, y: 0,  opp: 'right' },
-    right: { x: 1,  y: 0,  opp: 'left' }
+  const DIFF_CONFIG = {
+    easy:   { label: 'Easy',   short: 'ESY', ...DIFF_SPEEDS.easy },
+    normal: { label: 'Normal', short: 'NRM', ...DIFF_SPEEDS.normal },
+    hard:   { label: 'Hard',   short: 'HRD', ...DIFF_SPEEDS.hard }
   };
 
   let initialized = false;
   let active = false;
-  let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
+  // States: 'start' | 'scores' | 'difficulty' | 'playing' | 'paused' | 'gameover' | 'exitconfirm'
+  let state = 'start';
+  let prevStateBeforeExit = 'start';
   let rafId = 0;
   let lastFrameAt = 0;
-  let stepAccumulator = 0;
+  let animClock = 0;
 
   let screenEl = null;
   let canvasEl = null;
   let cctx = null;
-  let cellPx = 21;
+  let renderScale = 1;
 
-  // Match state
+  // Menu highlight cursors
+  let menuCursor = 0;
+  let diffCursor = 1;
+  let pauseCursor = 0;
+  let goCursor = 0;
+  let exitCursor = 0;
+  let hasSavedRun = false;
+
+  // Match state (continuous free-movement coordinates in WORLD_W x WORLD_H)
   let snake = [];
-  let dir = 'right';
-  let dirQueue = [];
-  let food = { x: 14, y: 10 };
+  let angle = 0;
+  let targetAngle = 0;
+  let pendingGrowth = 0;
+  let growthUnits = INITIAL_GROWTH_UNITS;
+  let food = { x: 260, y: 128 };
+  let bonusFood = null;
+  let lastBonusPos = null;
+  let bonusCooldownMs = BONUS_SPAWN_INTERVAL_MS;
+  let bonusRemainingMs = 0;
+  let bonusToastTimer = 0;
+  let bonusToastText = 'BONUS! +50';
   let score = 0;
   let foodThisMatch = 0;
   let isNewRecordThisMatch = false;
-  let eatAnimTimer = 0;
-  let eatAnimPos = null;
   let deathFlashTimer = 0;
   let swipeStart = null;
+  let lastStatusSecond = -1;
+  const heldDirs = { up: false, down: false, left: false, right: false };
+  const classicMouse = { active: false, x: 0, y: 0 };
 
   // Persistent isolated save data
   let records = {
     bestScore: 0,
     bestByDifficulty: { easy: 0, normal: 0, hard: 0 },
-    longestSnake: 3,
+    longestSnake: INITIAL_GROWTH_UNITS,
     totalFoodEaten: 0,
     totalGamesPlayed: 0,
     highestDifficultyCompleted: 'None',
@@ -11278,7 +11392,7 @@ const ClassicMode = (() => {
             normal: Math.max(0, Math.floor(Number(byDiff.normal) || 0)),
             hard: Math.max(0, Math.floor(Number(byDiff.hard) || 0))
           };
-          records.longestSnake = Math.max(3, Math.floor(Number(parsed.longestSnake) || 3));
+          records.longestSnake = Math.max(INITIAL_GROWTH_UNITS, Math.floor(Number(parsed.longestSnake) || INITIAL_GROWTH_UNITS));
           records.totalFoodEaten = Math.max(0, Math.floor(Number(parsed.totalFoodEaten) || 0));
           records.totalGamesPlayed = Math.max(0, Math.floor(Number(parsed.totalGamesPlayed) || 0));
           if (['None', 'Easy', 'Normal', 'Hard'].includes(parsed.highestDifficultyCompleted)) {
@@ -11301,8 +11415,8 @@ const ClassicMode = (() => {
     } catch (_) {}
   }
 
-  // Retro Web Audio synthesizer (no external files)
-  function playRetroTone(freqStart, freqEnd, durationSec, type = 'square', gainVal = 0.08) {
+  // Authentic single-channel monophonic piezo buzzer tones
+  function playPiezoBeep(freq, durationSec, gainVal = 0.06) {
     if (!records.soundEnabled || isMuted) return;
     initAudio();
     if (!audioCtx) return;
@@ -11311,47 +11425,46 @@ const ClassicMode = (() => {
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
       const g = audioCtx.createGain();
-      const vol = Math.max(0.005, gainVal * (typeof masterVolume === 'number' ? masterVolume : 0.8));
-      osc.type = type;
-      osc.frequency.setValueAtTime(freqStart, now);
-      if (freqEnd !== freqStart) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + durationSec);
-      }
+      const vol = Math.max(0.004, gainVal * (typeof masterVolume === 'number' ? masterVolume : 0.8));
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, now);
       g.gain.setValueAtTime(vol, now);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+      g.gain.setValueAtTime(0.0001, now + durationSec);
       osc.connect(g);
       g.connect(audioCtx.destination);
       osc.start(now);
-      osc.stop(now + durationSec);
+      osc.stop(now + durationSec + 0.005);
     } catch (_) {}
   }
 
-  function sfxClassicEat() {
-    playRetroTone(520, 880, 0.09, 'square', 0.075);
-  }
   function sfxClassicClick() {
-    playRetroTone(360, 420, 0.04, 'square', 0.045);
+    playPiezoBeep(1180, 0.022, 0.04);
+  }
+  function sfxClassicEat() {
+    playPiezoBeep(1046, 0.035, 0.055);
+    setTimeout(() => playPiezoBeep(1480, 0.045, 0.055), 40);
+  }
+  function sfxClassicBonus() {
+    if (!records.soundEnabled || isMuted) return;
+    setTimeout(() => playPiezoBeep(880, 0.05, 0.06), 0);
+    setTimeout(() => playPiezoBeep(1175, 0.05, 0.06), 60);
+    setTimeout(() => playPiezoBeep(1568, 0.09, 0.065), 120);
   }
   function sfxClassicGameOver() {
-    playRetroTone(320, 110, 0.28, 'sawtooth', 0.09);
+    playPiezoBeep(247, 0.16, 0.065);
+    setTimeout(() => playPiezoBeep(175, 0.24, 0.065), 175);
   }
   function sfxClassicHighScore() {
     if (!records.soundEnabled || isMuted) return;
-    setTimeout(() => playRetroTone(523, 523, 0.08, 'square', 0.07), 0);
-    setTimeout(() => playRetroTone(659, 659, 0.08, 'square', 0.07), 85);
-    setTimeout(() => playRetroTone(784, 784, 0.10, 'square', 0.07), 170);
-    setTimeout(() => playRetroTone(1046, 1046, 0.16, 'square', 0.08), 260);
+    setTimeout(() => playPiezoBeep(659, 0.07, 0.055), 0);
+    setTimeout(() => playPiezoBeep(784, 0.07, 0.055), 85);
+    setTimeout(() => playPiezoBeep(988, 0.07, 0.055), 170);
+    setTimeout(() => playPiezoBeep(1319, 0.14, 0.06), 255);
   }
 
-  function getCurrentStepMs() {
+  function getCurrentSpeed() {
     const cfg = DIFF_CONFIG[records.selectedDifficulty] || DIFF_CONFIG.normal;
-    return Math.max(cfg.minMs, cfg.baseMs - foodThisMatch * cfg.dropPerFood);
-  }
-
-  function getSpeedMultiplierText() {
-    const cfg = DIFF_CONFIG[records.selectedDifficulty] || DIFF_CONFIG.normal;
-    const mult = cfg.baseMs / getCurrentStepMs();
-    return `${mult.toFixed(1)}x`;
+    return Math.min(cfg.maxSpeed, cfg.baseSpeed + foodThisMatch * cfg.speedPerFood);
   }
 
   function setText(id, val) {
@@ -11359,331 +11472,641 @@ const ClassicMode = (() => {
     if (el) el.textContent = String(val);
   }
 
+  function updateStatusBarText() {
+    const diffCfg = DIFF_CONFIG[records.selectedDifficulty] || DIFF_CONFIG.normal;
+    const soundOn = records.soundEnabled && !isMuted;
+    if (state === 'playing' && bonusFood && bonusRemainingMs > 0) {
+      const sec = Math.max(1, Math.ceil(bonusRemainingMs / 1000));
+      setText('classic-lcd-status', `BONUS ${sec}s · ${diffCfg.short}`);
+    } else {
+      setText('classic-lcd-status', `${diffCfg.short} · SND ${soundOn ? 'ON' : 'OFF'}`);
+    }
+  }
+
   function updateUI() {
     setText('classic-score-val', score);
     setText('classic-best-val', records.bestScore);
-    setText('classic-mob-score', score);
-    setText('classic-mob-best', records.bestScore);
-    const spdText = getSpeedMultiplierText();
-    setText('classic-mob-speed', spdText);
-    setText('classic-start-best', records.bestScore);
+    setText('classic-top-title', state === 'playing' ? 'SNAKE' : '▪▪▪▪');
 
-    setText('classic-rp-best', records.bestScore);
-    setText('classic-rp-score', score);
-    setText('classic-rp-speed', spdText);
-    setText('classic-rp-longest', Math.max(records.longestSnake, snake.length || 3));
-    setText('classic-rp-total-food', records.totalFoodEaten);
-    setText('classic-rp-games', records.totalGamesPlayed);
-    setText('classic-rp-highdiff', records.highestDifficultyCompleted);
-
+    const diffCfg = DIFF_CONFIG[records.selectedDifficulty] || DIFF_CONFIG.normal;
     const soundOn = records.soundEnabled && !isMuted;
-    setText('classic-desk-sound-btn', soundOn ? '🔊 Sound: ON' : '🔇 Sound: OFF');
-    setText('classic-mob-sound-btn', soundOn ? '🔊' : '🔇');
+    setText('classic-menu-diff-label', `4. Difficulty: ${diffCfg.label}`);
+    setText('classic-menu-sound-label', `5. Sound: ${soundOn ? 'On' : 'Off'}`);
+    updateStatusBarText();
 
-    const pauseBtn = document.getElementById('classic-mob-pause-btn');
-    const playPauseBtn = document.getElementById('classic-mob-playpause-btn');
-    if (pauseBtn) pauseBtn.textContent = state === 'paused' ? '▶' : '⏸';
-    if (playPauseBtn) {
-      if (state === 'start') playPauseBtn.textContent = '▶ Play';
-      else if (state === 'paused') playPauseBtn.textContent = '▶ Resume';
-      else if (state === 'gameover') playPauseBtn.textContent = '▶ Play';
-      else playPauseBtn.textContent = '⏸ Pause';
-    }
+    const contRow = document.getElementById('classic-continue-row');
+    if (contRow) contRow.classList.toggle('disabled-row', !hasSavedRun);
 
-    document.querySelectorAll('.classic-diff-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.classicDiff === records.selectedDifficulty);
+    // High Scores screen values
+    setText('classic-hs-best', records.bestScore);
+    setText('classic-hs-easy-norm', `${records.bestByDifficulty.easy || 0} / ${records.bestByDifficulty.normal || 0}`);
+    setText('classic-hs-hard-games', `${records.bestByDifficulty.hard || 0} / ${records.totalGamesPlayed}`);
+
+    // Difficulty checkmarks
+    setText('classic-diff-mark-easy', records.selectedDifficulty === 'easy' ? '*' : '');
+    setText('classic-diff-mark-normal', records.selectedDifficulty === 'normal' ? '*' : '');
+    setText('classic-diff-mark-hard', records.selectedDifficulty === 'hard' ? '*' : '');
+
+    // Menu index headers & highlighted rows
+    setText('classic-menu-idx', `1-${menuCursor + 1}`);
+    setText('classic-diff-idx', `4-${diffCursor + 1}`);
+    setText('classic-pause-idx', `1-${pauseCursor + 1}`);
+
+    document.querySelectorAll('[data-classic-menu-idx]').forEach((el) => {
+      el.classList.toggle('selected', Number(el.dataset.classicMenuIdx) === menuCursor);
+    });
+    document.querySelectorAll('[data-classic-diff-idx]').forEach((el) => {
+      el.classList.toggle('selected', Number(el.dataset.classicDiffIdx) === diffCursor);
+    });
+    document.querySelectorAll('[data-classic-pause-idx]').forEach((el) => {
+      el.classList.toggle('selected', Number(el.dataset.classicPauseIdx) === pauseCursor);
+    });
+    document.querySelectorAll('[data-classic-go-idx]').forEach((el) => {
+      el.classList.toggle('selected', Number(el.dataset.classicGoIdx) === goCursor);
+    });
+    document.querySelectorAll('[data-classic-exit-idx]').forEach((el) => {
+      el.classList.toggle('selected', Number(el.dataset.classicExitIdx) === exitCursor);
     });
 
-    const startOv = document.getElementById('classic-start-overlay');
-    const pauseOv = document.getElementById('classic-pause-overlay');
-    const goOv = document.getElementById('classic-gameover-overlay');
-    if (startOv) startOv.classList.toggle('active', state === 'start');
-    if (pauseOv) pauseOv.classList.toggle('active', state === 'paused');
-    if (goOv) goOv.classList.toggle('active', state === 'gameover');
+    // Softkey & collar labels matching current screen
+    let leftLbl = 'Select';
+    let rightLbl = 'Exit';
+    if (state === 'playing') {
+      leftLbl = 'Pause';
+      rightLbl = 'Exit';
+    } else if (state === 'scores' || state === 'difficulty' || state === 'exitconfirm') {
+      leftLbl = 'Select';
+      rightLbl = 'Back';
+    } else if (state === 'paused' || state === 'gameover') {
+      leftLbl = 'Select';
+      rightLbl = 'Menu';
+    }
+    setText('classic-soft-left-lbl', leftLbl);
+    setText('classic-collar-btn', `— ${leftLbl.toUpperCase()} —`);
+    setText('classic-pause-key-lbl', state === 'paused' ? 'Resume' : 'Pause');
+    setText('classic-soft-right-lbl', rightLbl);
+    setText('classic-soft-right-key', rightLbl);
+
+    // Toggle monochrome LCD views
+    const views = {
+      start: 'classic-start-overlay',
+      scores: 'classic-scores-overlay',
+      difficulty: 'classic-diff-overlay',
+      paused: 'classic-pause-overlay',
+      gameover: 'classic-gameover-overlay',
+      exitconfirm: 'classic-exit-overlay'
+    };
+    Object.keys(views).forEach((k) => {
+      const el = document.getElementById(views[k]);
+      if (el) el.classList.toggle('active', state === k);
+    });
   }
 
   function resizeBoard() {
     if (!active || !canvasEl) return;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    let maxBoard = 480;
+    let maxW = 408;
+    let maxH = 272;
+
     if (vh <= 540 && vw > vh) {
-      // Mobile landscape: fit cleanly within height
-      maxBoard = Math.max(180, Math.min(vw - 390, vh - 34));
-    } else if (vw < 960) {
-      // Mobile portrait: reserve space for top bar + bottom D-pad
-      const availW = vw - 38;
-      const availH = vh - 290;
-      maxBoard = Math.max(200, Math.min(availW, availH, 440));
+      maxW = Math.max(216, vw - 335);
+      maxH = Math.max(144, vh - 118);
     } else {
-      // Desktop 3-column layout
-      const availW = vw - 590;
-      const availH = vh - 170;
-      maxBoard = Math.max(300, Math.min(availW, availH, 520));
+      const phoneMaxW = Math.min(vw - 20, 500) - 62;
+      const keypadReserve = vh <= 700 ? 290 : 355;
+      maxW = Math.max(216, Math.min(phoneMaxW, 432));
+      maxH = Math.max(144, Math.min(vh - keypadReserve, 288));
     }
-    cellPx = Math.max(10, Math.floor(maxBoard / GRID_SIZE));
-    const size = cellPx * GRID_SIZE;
-    if (canvasEl.width !== size || canvasEl.height !== size) {
-      canvasEl.width = size;
-      canvasEl.height = size;
+
+    const fitScale = Math.min(maxW / WORLD_W, maxH / WORLD_H);
+    const cssW = Math.max(216, Math.floor(WORLD_W * fitScale));
+    const cssH = Math.max(144, Math.floor(WORLD_H * fitScale));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pxW = Math.round(cssW * dpr);
+    const pxH = Math.round(cssH * dpr);
+
+    if (canvasEl.width !== pxW || canvasEl.height !== pxH) {
+      canvasEl.width = pxW;
+      canvasEl.height = pxH;
     }
-    canvasEl.style.width = `${size}px`;
-    canvasEl.style.height = `${size}px`;
+    canvasEl.style.width = `${cssW}px`;
+    canvasEl.style.height = `${cssH}px`;
+    renderScale = pxW / WORLD_W;
     render();
   }
 
-  function spawnFood() {
-    const occupied = new Set();
-    for (let i = 0; i < snake.length; i++) {
-      occupied.add(`${snake[i].x},${snake[i].y}`);
-    }
-    const freeCells = [];
-    for (let y = 0; y < GRID_SIZE; y++) {
-      for (let x = 0; x < GRID_SIZE; x++) {
-        if (!occupied.has(`${x},${y}`)) freeCells.push({ x, y });
-      }
-    }
-    if (freeCells.length === 0) return false;
-    food = freeCells[Math.floor(Math.random() * freeCells.length)];
-    return true;
+  function clearHeldDirs() {
+    heldDirs.up = false;
+    heldDirs.down = false;
+    heldDirs.left = false;
+    heldDirs.right = false;
+    classicMouse.active = false;
   }
 
-  function resetBoardEntities() {
-    const midY = Math.floor(GRID_SIZE / 2);
-    const startX = Math.floor(GRID_SIZE / 2) - 1;
-    snake = [
-      { x: startX, y: midY },
-      { x: startX - 1, y: midY },
-      { x: startX - 2, y: midY }
-    ];
-    dir = 'right';
-    dirQueue = [];
-    score = 0;
-    foodThisMatch = 0;
-    isNewRecordThisMatch = false;
-    eatAnimTimer = 0;
-    eatAnimPos = null;
-    deathFlashTimer = 0;
-    spawnFood();
+  function setSmoothTargetAngle(desiredRad) {
+    if (!active || state !== 'playing') return;
+    targetAngle = desiredRad;
+  }
+
+  function steerFromHeldDirs() {
+    classicMouse.active = false;
+    if (heldDirs.up && !heldDirs.down) {
+      targetAngle = -Math.PI / 2;
+    } else if (heldDirs.down && !heldDirs.up) {
+      targetAngle = Math.PI / 2;
+    }
   }
 
   function queueDirection(nextDir) {
-    if (!active || state !== 'playing' || !DIRS[nextDir]) return;
-    const lastPlanned = dirQueue.length > 0 ? dirQueue[dirQueue.length - 1] : dir;
-    if (nextDir === lastPlanned || DIRS[nextDir].opp === lastPlanned) return;
-    if (dirQueue.length < 2) {
-      dirQueue.push(nextDir);
-    }
+    if (!active || state !== 'playing') return;
+    classicMouse.active = false;
+    if (nextDir === 'up') setSmoothTargetAngle(-Math.PI / 2);
+    else if (nextDir === 'down') setSmoothTargetAngle(Math.PI / 2);
+    else if (nextDir === 'left') setSmoothTargetAngle(angle - Math.PI / 4);
+    else if (nextDir === 'right') setSmoothTargetAngle(angle + Math.PI / 4);
   }
 
-  function stepSimulation() {
-    if (dirQueue.length > 0) {
-      const next = dirQueue.shift();
-      if (DIRS[next].opp !== dir) dir = next;
+  function isPointClearOfSnake(px, py, minBodyDist, minHeadDist) {
+    if (!snake.length) return true;
+    const hdx = px - snake[0].x;
+    const hdy = py - snake[0].y;
+    if (hdx * hdx + hdy * hdy < minHeadDist * minHeadDist) return false;
+    const minBodySq = minBodyDist * minBodyDist;
+    for (let i = 1; i < snake.length; i++) {
+      const dx = px - snake[i].x;
+      const dy = py - snake[i].y;
+      if (dx * dx + dy * dy < minBodySq) return false;
     }
-    const vec = DIRS[dir];
-    const nextHead = { x: snake[0].x + vec.x, y: snake[0].y + vec.y };
+    return true;
+  }
 
-    // Wall collision
-    if (nextHead.x < 0 || nextHead.x >= GRID_SIZE || nextHead.y < 0 || nextHead.y >= GRID_SIZE) {
-      triggerGameOver();
-      return;
-    }
-
-    const willEat = nextHead.x === food.x && nextHead.y === food.y;
-    // Self-collision (tail cell vacates if not growing on this tick)
-    const checkLen = willEat ? snake.length : snake.length - 1;
-    for (let i = 0; i < checkLen; i++) {
-      if (snake[i].x === nextHead.x && snake[i].y === nextHead.y) {
-        triggerGameOver();
-        return;
+  function spawnFood() {
+    const margin = WALL_INSET + NORMAL_FOOD_RADIUS + 12;
+    const minBodyDist = BODY_RADIUS + NORMAL_FOOD_RADIUS + 10;
+    const minHeadDist = HEAD_RADIUS + NORMAL_FOOD_RADIUS + 26;
+    for (let attempt = 0; attempt < 90; attempt++) {
+      const x = margin + Math.random() * (WORLD_W - margin * 2);
+      const y = margin + Math.random() * (WORLD_H - margin * 2);
+      if (!isPointClearOfSnake(x, y, minBodyDist, minHeadDist)) continue;
+      if (bonusFood) {
+        const bdx = x - bonusFood.x;
+        const bdy = y - bonusFood.y;
+        const minB = NORMAL_FOOD_RADIUS + BONUS_FOOD_RADIUS + 18;
+        if (bdx * bdx + bdy * bdy < minB * minB) continue;
       }
+      food = { x, y };
+      return true;
     }
-
-    snake.unshift(nextHead);
-    if (willEat) {
-      score += 10;
-      foodThisMatch += 1;
-      records.totalFoodEaten += 1;
-      if (snake.length > records.longestSnake) {
-        records.longestSnake = snake.length;
-      }
-      if (score > records.bestScore) {
-        if (!isNewRecordThisMatch && records.bestScore > 0) {
-          sfxClassicHighScore();
-        } else {
-          sfxClassicEat();
+    // Fallback deterministic grid search for guaranteed valid placement
+    for (let gy = margin; gy <= WORLD_H - margin; gy += 14) {
+      for (let gx = margin; gx <= WORLD_W - margin; gx += 14) {
+        if (isPointClearOfSnake(gx, gy, BODY_RADIUS + NORMAL_FOOD_RADIUS + 4, HEAD_RADIUS + NORMAL_FOOD_RADIUS + 8)) {
+          food = { x: gx, y: gy };
+          return true;
         }
-        records.bestScore = score;
-        isNewRecordThisMatch = true;
+      }
+    }
+    return false;
+  }
+
+  function spawnBonusFood() {
+    const margin = WALL_INSET + BONUS_FOOD_RADIUS + 16;
+    const minBodyDist = BODY_RADIUS + BONUS_FOOD_RADIUS + 16;
+    const minHeadDist = HEAD_RADIUS + BONUS_FOOD_RADIUS + 54;
+    const minFoodDist = NORMAL_FOOD_RADIUS + BONUS_FOOD_RADIUS + 24;
+    const minPrevDist = 64;
+
+    let bestCandidate = null;
+    let bestClearance = -1;
+
+    for (let attempt = 0; attempt < 110; attempt++) {
+      const x = margin + Math.random() * (WORLD_W - margin * 2);
+      const y = margin + Math.random() * (WORLD_H - margin * 2);
+
+      if (food) {
+        const fdx = x - food.x;
+        const fdy = y - food.y;
+        if (fdx * fdx + fdy * fdy < minFoodDist * minFoodDist) continue;
+      }
+      if (lastBonusPos) {
+        const pdx = x - lastBonusPos.x;
+        const pdy = y - lastBonusPos.y;
+        if (pdx * pdx + pdy * pdy < minPrevDist * minPrevDist) continue;
+      }
+      if (!isPointClearOfSnake(x, y, minBodyDist, minHeadDist)) continue;
+
+      bonusFood = { x, y };
+      bonusRemainingMs = BONUS_DURATION_MS;
+      lastStatusSecond = Math.ceil(BONUS_DURATION_MS / 1000);
+      updateStatusBarText();
+      return true;
+    }
+
+    // Fallback: pick safest spot away from snake & normal food
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const x = margin + Math.random() * (WORLD_W - margin * 2);
+      const y = margin + Math.random() * (WORLD_H - margin * 2);
+      if (!isPointClearOfSnake(x, y, BODY_RADIUS + BONUS_FOOD_RADIUS + 6, HEAD_RADIUS + BONUS_FOOD_RADIUS + 18)) continue;
+      const hd = snake.length ? Math.hypot(x - snake[0].x, y - snake[0].y) : 999;
+      if (hd > bestClearance) {
+        bestClearance = hd;
+        bestCandidate = { x, y };
+      }
+    }
+    if (bestCandidate) {
+      bonusFood = bestCandidate;
+      bonusRemainingMs = BONUS_DURATION_MS;
+      lastStatusSecond = Math.ceil(BONUS_DURATION_MS / 1000);
+      updateStatusBarText();
+      return true;
+    }
+    bonusCooldownMs = BONUS_SPAWN_INTERVAL_MS;
+    return false;
+  }
+
+  function resetBoardEntities() {
+    clearHeldDirs();
+    const startX = WORLD_W * 0.44;
+    const startY = WORLD_H * 0.50;
+    const initialPoints = INITIAL_GROWTH_UNITS * SEGMENTS_PER_GROWTH_UNIT;
+    snake = [];
+    for (let i = 0; i < initialPoints; i++) {
+      snake.push({ x: startX - i * SEG_SPACING, y: startY });
+    }
+    angle = 0;
+    targetAngle = 0;
+    pendingGrowth = 0;
+    growthUnits = INITIAL_GROWTH_UNITS;
+    score = 0;
+    foodThisMatch = 0;
+    isNewRecordThisMatch = false;
+    deathFlashTimer = 0;
+    bonusFood = null;
+    lastBonusPos = null;
+    bonusCooldownMs = BONUS_SPAWN_INTERVAL_MS;
+    bonusRemainingMs = 0;
+    bonusToastTimer = 0;
+    lastStatusSecond = -1;
+    spawnFood();
+  }
+
+  function applyScoreAndGrowth(points, growthUnitCount, isBonus) {
+    score += points;
+    foodThisMatch += 1;
+    growthUnits += growthUnitCount;
+    pendingGrowth += growthUnitCount * SEGMENTS_PER_GROWTH_UNIT;
+    records.totalFoodEaten += 1;
+    if (growthUnits > records.longestSnake) {
+      records.longestSnake = growthUnits;
+    }
+    const brokeRecord = score > records.bestScore;
+    if (brokeRecord) {
+      records.bestScore = score;
+      if (!isNewRecordThisMatch && score > points) {
+        sfxClassicHighScore();
+      } else if (isBonus) {
+        sfxClassicBonus();
       } else {
         sfxClassicEat();
       }
-      const d = records.selectedDifficulty;
-      if (score > (records.bestByDifficulty[d] || 0)) {
-        records.bestByDifficulty[d] = score;
+      isNewRecordThisMatch = true;
+    } else if (isBonus) {
+      sfxClassicBonus();
+    } else {
+      sfxClassicEat();
+    }
+    const d = records.selectedDifficulty;
+    if (score > (records.bestByDifficulty[d] || 0)) {
+      records.bestByDifficulty[d] = score;
+    }
+    if (score >= 10) {
+      const rank = { None: 0, Easy: 1, Normal: 2, Hard: 3 };
+      const curLabel = DIFF_CONFIG[d].label;
+      if ((rank[curLabel] || 0) > (rank[records.highestDifficultyCompleted] || 0)) {
+        records.highestDifficultyCompleted = curLabel;
       }
-      // Track highest difficulty milestone (at least 1 food eaten)
-      if (score >= 10) {
-        const rank = { None: 0, Easy: 1, Normal: 2, Hard: 3 };
-        const curLabel = DIFF_CONFIG[d].label;
-        if ((rank[curLabel] || 0) > (rank[records.highestDifficultyCompleted] || 0)) {
-          records.highestDifficultyCompleted = curLabel;
+    }
+    saveRecords();
+    updateUI();
+  }
+
+  function advanceSmoothSimulation(dtMs) {
+    const dtSec = dtMs / 1000;
+    const speed = getCurrentSpeed();
+    const totalMoveDist = speed * dtSec;
+    const turnRate = speed / TURN_RADIUS; // speed-scaled turn rate for consistent smooth turning radius
+    const substeps = Math.max(1, Math.ceil(totalMoveDist / 2.2));
+    const subDt = dtSec / substeps;
+    const subDist = totalMoveDist / substeps;
+
+    // Bonus food spawn / expiry timers (only run during active gameplay!)
+    if (bonusFood) {
+      bonusRemainingMs -= dtMs;
+      const curSec = Math.max(0, Math.ceil(bonusRemainingMs / 1000));
+      if (curSec !== lastStatusSecond) {
+        lastStatusSecond = curSec;
+        updateStatusBarText();
+      }
+      if (bonusRemainingMs <= 0) {
+        lastBonusPos = { x: bonusFood.x, y: bonusFood.y };
+        bonusFood = null;
+        bonusRemainingMs = 0;
+        bonusCooldownMs = BONUS_SPAWN_INTERVAL_MS;
+        lastStatusSecond = -1;
+        updateStatusBarText();
+      }
+    } else {
+      bonusCooldownMs -= dtMs;
+      if (bonusCooldownMs <= 0) {
+        spawnBonusFood();
+      }
+    }
+
+    for (let s = 0; s < substeps; s++) {
+      if (state !== 'playing') return;
+
+      // 1. Smooth 360-degree steering (Left/Right rotate 360° continuously like Arena; Up/Down & Mouse/Touch aim smoothly 360°)
+      const maxTurn = turnRate * subDt;
+      if (heldDirs.left && !heldDirs.right) {
+        angle -= maxTurn;
+        targetAngle = angle;
+      } else if (heldDirs.right && !heldDirs.left) {
+        angle += maxTurn;
+        targetAngle = angle;
+      } else {
+        if (classicMouse.active && snake.length > 0) {
+          const mdx = classicMouse.x - snake[0].x;
+          const mdy = classicMouse.y - snake[0].y;
+          if (mdx * mdx + mdy * mdy > 16) {
+            targetAngle = Math.atan2(mdy, mdx);
+          }
+        }
+        const diff = angleDifference(angle, targetAngle);
+        if (Math.abs(diff) <= maxTurn) {
+          angle = targetAngle;
+        } else {
+          angle += Math.sign(diff) * maxTurn;
         }
       }
-      eatAnimPos = { x: food.x, y: food.y };
-      eatAnimTimer = 220;
-      triggerHaptic(12);
-      const spawned = spawnFood();
-      if (!spawned) {
-        // Player filled the entire 20x20 grid!
+
+      // 2. Advance head smoothly
+      const head = snake[0];
+      const nextX = head.x + Math.cos(angle) * subDist;
+      const nextY = head.y + Math.sin(angle) * subDist;
+
+      // 3. Wall collision
+      if (
+        nextX - HEAD_RADIUS <= WALL_INSET ||
+        nextX + HEAD_RADIUS >= WORLD_W - WALL_INSET ||
+        nextY - HEAD_RADIUS <= WALL_INSET ||
+        nextY + HEAD_RADIUS >= WORLD_H - WALL_INSET
+      ) {
         triggerGameOver();
+        return;
       }
-      saveRecords();
-      updateUI();
-    } else {
-      snake.pop();
+
+      const tail = snake[snake.length - 1];
+      const prevTailX = tail.x;
+      const prevTailY = tail.y;
+
+      head.x = nextX;
+      head.y = nextY;
+
+      // 4. Smooth chain follow with exact consistent SEG_SPACING
+      for (let i = 1; i < snake.length; i++) {
+        const prev = snake[i - 1];
+        const seg = snake[i];
+        const dx = prev.x - seg.x;
+        const dy = prev.y - seg.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > SEG_SPACING && dist > 0.0001) {
+          const pull = (dist - SEG_SPACING) / dist;
+          seg.x += dx * pull;
+          seg.y += dy * pull;
+        }
+      }
+
+      // 5. Smooth tail growth when pendingGrowth > 0
+      if (pendingGrowth > 0) {
+        const last = snake[snake.length - 1];
+        const tdx = last.x - prevTailX;
+        const tdy = last.y - prevTailY;
+        if (tdx * tdx + tdy * tdy >= 0.01) {
+          snake.push({ x: prevTailX, y: prevTailY });
+          pendingGrowth--;
+        }
+      }
+
+      // 6. Self-collision (skip immediate neck points behind head)
+      const selfHitR = HEAD_RADIUS + BODY_RADIUS * 0.62;
+      const selfHitRSq = selfHitR * selfHitR;
+      for (let i = NECK_SKIP_POINTS; i < snake.length; i++) {
+        const dx = head.x - snake[i].x;
+        const dy = head.y - snake[i].y;
+        if (dx * dx + dy * dy < selfHitRSq) {
+          triggerGameOver();
+          return;
+        }
+      }
+
+      // 7. Normal red ball food collection
+      if (food) {
+        const fdx = head.x - food.x;
+        const fdy = head.y - food.y;
+        const eatR = HEAD_RADIUS + NORMAL_FOOD_RADIUS + 2.5;
+        if (fdx * fdx + fdy * fdy <= eatR * eatR) {
+          triggerHaptic(10);
+          applyScoreAndGrowth(NORMAL_FOOD_SCORE, NORMAL_FOOD_GROWTH, false);
+          spawnFood();
+        }
+      }
+
+      // 8. Big bonus red ball collection (single-collect guaranteed)
+      if (bonusFood) {
+        const bdx = head.x - bonusFood.x;
+        const bdy = head.y - bonusFood.y;
+        const bEatR = HEAD_RADIUS + BONUS_FOOD_RADIUS + 2.5;
+        if (bdx * bdx + bdy * bdy <= bEatR * bEatR) {
+          lastBonusPos = { x: bonusFood.x, y: bonusFood.y };
+          bonusFood = null;
+          bonusRemainingMs = 0;
+          bonusCooldownMs = BONUS_SPAWN_INTERVAL_MS;
+          bonusToastText = `BONUS! +${BONUS_FOOD_SCORE}`;
+          bonusToastTimer = 1400;
+          lastStatusSecond = -1;
+          triggerHaptic(22);
+          applyScoreAndGrowth(BONUS_FOOD_SCORE, BONUS_FOOD_GROWTH, true);
+        }
+      }
     }
   }
 
   function triggerGameOver() {
     state = 'gameover';
+    hasSavedRun = false;
+    goCursor = 0;
+    clearHeldDirs();
     deathFlashTimer = 360;
     records.totalGamesPlayed += 1;
-    if (snake.length > records.longestSnake) records.longestSnake = snake.length;
+    if (growthUnits > records.longestSnake) records.longestSnake = growthUnits;
     saveRecords();
     sfxClassicGameOver();
-    triggerHaptic(35);
+    triggerHaptic(30);
 
     setText('classic-go-score', score);
     setText('classic-go-best', records.bestScore);
-    setText('classic-go-len', snake.length);
-    setText('classic-go-food', foodThisMatch);
     const badge = document.getElementById('classic-new-record-badge');
-    if (badge) badge.style.display = isNewRecordThisMatch ? 'inline-block' : 'none';
+    if (badge) badge.style.display = isNewRecordThisMatch ? 'block' : 'none';
     updateUI();
     render();
   }
 
-  function render() {
-    if (!cctx || !canvasEl) return;
-    const w = canvasEl.width;
-    const h = canvasEl.height;
-
-    // 1. Board background
-    cctx.fillStyle = '#071C0B';
-    cctx.fillRect(0, 0, w, h);
-
-    // 2. Crisp retro grid
-    cctx.strokeStyle = '#12391A';
-    cctx.lineWidth = 1;
+  function drawRedBall(cx, cy, radius, isBonus) {
+    // Simple nostalgic 3D-shaded bright red circular ball (no excessive neon)
+    cctx.save();
     cctx.beginPath();
-    for (let i = 1; i < GRID_SIZE; i++) {
-      const p = i * cellPx + 0.5;
-      cctx.moveTo(p, 0);
-      cctx.lineTo(p, h);
-      cctx.moveTo(0, p);
-      cctx.lineTo(w, p);
-    }
+    cctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    cctx.fillStyle = isBonus ? '#EF2323' : '#DC2626';
+    cctx.fill();
+    cctx.lineWidth = isBonus ? 2 : 1.5;
+    cctx.strokeStyle = '#7F0000';
     cctx.stroke();
 
-    // 3. Eat pulse animation
-    if (eatAnimTimer > 0 && eatAnimPos) {
-      const progress = 1 - eatAnimTimer / 220;
-      const cx = (eatAnimPos.x + 0.5) * cellPx;
-      const cy = (eatAnimPos.y + 0.5) * cellPx;
-      const r = cellPx * (0.45 + progress * 0.75);
+    // Small specular highlight for clean 3D ball look
+    const hlR = Math.max(1.5, radius * 0.28);
+    cctx.beginPath();
+    cctx.arc(cx - radius * 0.30, cy - radius * 0.30, hlR, 0, Math.PI * 2);
+    cctx.fillStyle = '#FF9E9E';
+    cctx.fill();
+
+    cctx.beginPath();
+    cctx.arc(cx - radius * 0.34, cy - radius * 0.34, Math.max(1, hlR * 0.45), 0, Math.PI * 2);
+    cctx.fillStyle = '#FFFFFF';
+    cctx.fill();
+
+    // Subtle countdown ring around big bonus ball so player sees remaining time clearly
+    if (isBonus && bonusRemainingMs > 0) {
+      const frac = Math.max(0, Math.min(1, bonusRemainingMs / BONUS_DURATION_MS));
+      cctx.beginPath();
+      cctx.arc(cx, cy, radius + 3.2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+      cctx.strokeStyle = LCD_INK;
+      cctx.lineWidth = 1.6;
+      cctx.stroke();
+    }
+    cctx.restore();
+  }
+
+  function render() {
+    if (!cctx || !canvasEl) return;
+    cctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+
+    // 1. Muted green-gray monochrome LCD background (free playfield, no matrix grid cells)
+    cctx.fillStyle = LCD_BG;
+    cctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // 2. Solid dark monochrome border wall around the playable LCD area
+    cctx.strokeStyle = LCD_INK;
+    cctx.lineWidth = 2;
+    cctx.strokeRect(1, 1, WORLD_W - 2, WORLD_H - 2);
+
+    // 3. Normal Food — Bright Red Circular Ball
+    if (food) {
+      drawRedBall(food.x, food.y, NORMAL_FOOD_RADIUS, false);
+    }
+
+    // 4. Big Temporary Bonus Food — Large Pulsing Red Ball
+    if (bonusFood) {
+      const pulse = 1 + 0.07 * Math.sin(animClock * 0.01);
+      drawRedBall(bonusFood.x, bonusFood.y, BONUS_FOOD_RADIUS * pulse, true);
+    }
+
+    // 5. Smooth Curved Dark Retro Snake (#182500)
+    if (snake.length > 0) {
+      const isBlinkOff = deathFlashTimer > 0 && Math.floor(deathFlashTimer / 80) % 2 === 1;
+      const bodyColor = isBlinkOff ? LCD_GHOST : LCD_INK;
+
       cctx.save();
-      cctx.strokeStyle = `rgba(255, 207, 85, ${(1 - progress) * 0.85})`;
-      cctx.lineWidth = 2;
-      cctx.strokeRect(cx - r, cy - r, r * 2, r * 2);
+      cctx.strokeStyle = bodyColor;
+      cctx.fillStyle = bodyColor;
+      cctx.lineCap = 'round';
+      cctx.lineJoin = 'round';
+      cctx.lineWidth = BODY_RADIUS * 2;
+
+      // Smooth quadratic curve through chain midpoints for natural curved turns
+      cctx.beginPath();
+      cctx.moveTo(snake[0].x, snake[0].y);
+      if (snake.length === 2) {
+        cctx.lineTo(snake[1].x, snake[1].y);
+      } else {
+        for (let i = 1; i < snake.length - 1; i++) {
+          const mx = (snake[i].x + snake[i + 1].x) * 0.5;
+          const my = (snake[i].y + snake[i + 1].y) * 0.5;
+          cctx.quadraticCurveTo(snake[i].x, snake[i].y, mx, my);
+        }
+        const last = snake[snake.length - 1];
+        cctx.lineTo(last.x, last.y);
+      }
+      cctx.stroke();
+
+      // Head circle slightly fuller than body
+      const head = snake[0];
+      cctx.beginPath();
+      cctx.arc(head.x, head.y, HEAD_RADIUS, 0, Math.PI * 2);
+      cctx.fill();
+
+      // Crisp retro LCD-colored eyes facing movement direction
+      if (!isBlinkOff) {
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const perpX = -sinA;
+        const perpY = cosA;
+        const eyeFwd = HEAD_RADIUS * 0.36;
+        const eyeSide = HEAD_RADIUS * 0.45;
+        const eyeR = 1.35;
+        cctx.fillStyle = LCD_BG;
+        cctx.beginPath();
+        cctx.arc(head.x + cosA * eyeFwd + perpX * eyeSide, head.y + sinA * eyeFwd + perpY * eyeSide, eyeR, 0, Math.PI * 2);
+        cctx.arc(head.x + cosA * eyeFwd - perpX * eyeSide, head.y + sinA * eyeFwd - perpY * eyeSide, eyeR, 0, Math.PI * 2);
+        cctx.fill();
+      }
       cctx.restore();
     }
 
-    // 4. Pixel-style food
-    if (food) {
-      const fx = food.x * cellPx;
-      const fy = food.y * cellPx;
-      const pad = Math.max(2, Math.floor(cellPx * 0.14));
-      const size = cellPx - pad * 2;
-      cctx.fillStyle = '#FFCF55';
-      cctx.fillRect(fx + pad, fy + pad, size, size);
-      // Pixel highlight & tiny green stem
-      const hi = Math.max(2, Math.floor(size * 0.28));
-      cctx.fillStyle = '#FFF3C4';
-      cctx.fillRect(fx + pad + 1, fy + pad + 1, hi, hi);
-      cctx.fillStyle = '#39F078';
-      cctx.fillRect(fx + Math.floor(cellPx * 0.45), fy + Math.max(1, pad - 2), Math.max(2, Math.floor(cellPx * 0.16)), 2);
-    }
-
-    // 5. Pixel-style snake
-    const isDeathFlash = deathFlashTimer > 0 && Math.floor(deathFlashTimer / 75) % 2 === 0;
-    for (let i = snake.length - 1; i >= 0; i--) {
-      const seg = snake[i];
-      const sx = seg.x * cellPx;
-      const sy = seg.y * cellPx;
-      const isHead = i === 0;
-      const pad = isHead ? 1 : Math.max(1, Math.floor(cellPx * 0.08));
-      const size = cellPx - pad * 2;
-
-      if (isDeathFlash) {
-        cctx.fillStyle = isHead ? '#FFCF55' : '#FF5E7E';
-      } else {
-        cctx.fillStyle = isHead ? '#C3FFA1' : '#8BFF62';
-      }
-      cctx.fillRect(sx + pad, sy + pad, size, size);
-
-      if (!isHead && !isDeathFlash) {
-        // Subtle Nokia segment inner highlight
-        const innerPad = pad + Math.max(2, Math.floor(size * 0.22));
-        const innerSize = Math.max(2, cellPx - innerPad * 2);
-        cctx.fillStyle = '#39F078';
-        cctx.fillRect(sx + innerPad, sy + innerPad, innerSize, innerSize);
-      }
-
-      if (isHead) {
-        // Crisp directional eyes
-        const eyeSize = Math.max(2, Math.floor(cellPx * 0.16));
-        cctx.fillStyle = '#06130D';
-        if (dir === 'right') {
-          cctx.fillRect(sx + cellPx - pad - eyeSize - 2, sy + pad + 2, eyeSize, eyeSize);
-          cctx.fillRect(sx + cellPx - pad - eyeSize - 2, sy + cellPx - pad - eyeSize - 2, eyeSize, eyeSize);
-        } else if (dir === 'left') {
-          cctx.fillRect(sx + pad + 2, sy + pad + 2, eyeSize, eyeSize);
-          cctx.fillRect(sx + pad + 2, sy + cellPx - pad - eyeSize - 2, eyeSize, eyeSize);
-        } else if (dir === 'up') {
-          cctx.fillRect(sx + pad + 2, sy + pad + 2, eyeSize, eyeSize);
-          cctx.fillRect(sx + cellPx - pad - eyeSize - 2, sy + pad + 2, eyeSize, eyeSize);
-        } else {
-          cctx.fillRect(sx + pad + 2, sy + cellPx - pad - eyeSize - 2, eyeSize, eyeSize);
-          cctx.fillRect(sx + cellPx - pad - eyeSize - 2, sy + cellPx - pad - eyeSize - 2, eyeSize, eyeSize);
-        }
-      }
+    // 6. Brief Retro "BONUS! +50" LCD Toast Banner
+    if (bonusToastTimer > 0) {
+      cctx.save();
+      const bw = 112;
+      const bh = 20;
+      const bx = (WORLD_W - bw) * 0.5;
+      const by = 10;
+      cctx.fillStyle = LCD_INK;
+      cctx.fillRect(bx, by, bw, bh);
+      cctx.fillStyle = LCD_BG;
+      cctx.font = 'bold 12px Consolas, "Lucida Console", monospace';
+      cctx.textAlign = 'center';
+      cctx.textBaseline = 'middle';
+      cctx.fillText(bonusToastText, WORLD_W * 0.5, by + bh * 0.5 + 0.5);
+      cctx.restore();
     }
   }
 
   function loop(now) {
     rafId = 0;
     if (!active) return;
-    const dt = Math.min(100, Math.max(0, now - lastFrameAt));
+    const dt = Math.min(50, Math.max(0, now - lastFrameAt));
     lastFrameAt = now;
+    animClock += dt;
 
-    if (eatAnimTimer > 0) eatAnimTimer = Math.max(0, eatAnimTimer - dt);
     if (deathFlashTimer > 0) deathFlashTimer = Math.max(0, deathFlashTimer - dt);
+    if (bonusToastTimer > 0) bonusToastTimer = Math.max(0, bonusToastTimer - dt);
 
     if (state === 'playing') {
-      stepAccumulator += dt;
-      const stepMs = getCurrentStepMs();
-      let guard = 0;
-      while (stepAccumulator >= stepMs && state === 'playing' && guard < 4) {
-        stepSimulation();
-        stepAccumulator -= stepMs;
-        guard++;
-      }
+      advanceSmoothSimulation(dt);
     }
 
     render();
-    if (active && (state === 'playing' || eatAnimTimer > 0 || deathFlashTimer > 0)) {
+    if (active && (state === 'playing' || deathFlashTimer > 0 || bonusToastTimer > 0)) {
       rafId = requestAnimationFrame(loop);
     }
   }
@@ -11701,6 +12124,92 @@ const ClassicMode = (() => {
     }
   }
 
+  function moveMenuCursor(delta) {
+    sfxClassicClick();
+    if (state === 'start') {
+      menuCursor = (menuCursor + delta + 5) % 5;
+    } else if (state === 'difficulty') {
+      diffCursor = (diffCursor + delta + 3) % 3;
+    } else if (state === 'paused') {
+      pauseCursor = (pauseCursor + delta + 3) % 3;
+    } else if (state === 'gameover') {
+      goCursor = (goCursor + delta + 2) % 2;
+    } else if (state === 'exitconfirm') {
+      exitCursor = (exitCursor + delta + 2) % 2;
+    }
+    updateUI();
+  }
+
+  function activateMainMenuIndex(idx) {
+    menuCursor = Math.max(0, Math.min(4, idx));
+    if (menuCursor === 0) {
+      startMatch();
+    } else if (menuCursor === 1) {
+      if (hasSavedRun) {
+        sfxClassicClick();
+        state = 'playing';
+        clearHeldDirs();
+        updateUI();
+        ensureLoop();
+      } else {
+        startMatch();
+      }
+    } else if (menuCursor === 2) {
+      sfxClassicClick();
+      state = 'scores';
+      updateUI();
+    } else if (menuCursor === 3) {
+      sfxClassicClick();
+      diffCursor = Math.max(0, DIFF_ORDER.indexOf(records.selectedDifficulty));
+      state = 'difficulty';
+      updateUI();
+    } else if (menuCursor === 4) {
+      toggleSound();
+    }
+  }
+
+  function handleOkKey() {
+    if (state === 'playing') {
+      togglePause();
+    } else if (state === 'start') {
+      activateMainMenuIndex(menuCursor);
+    } else if (state === 'scores') {
+      showStartScreen(true);
+    } else if (state === 'difficulty') {
+      setDifficulty(DIFF_ORDER[diffCursor] || 'normal', true);
+    } else if (state === 'paused') {
+      if (pauseCursor === 0) resume();
+      else if (pauseCursor === 1) startMatch();
+      else pauseToMainMenu();
+    } else if (state === 'gameover') {
+      if (goCursor === 0) startMatch();
+      else showStartScreen(false);
+    } else if (state === 'exitconfirm') {
+      if (exitCursor === 0) cancelExitPrompt();
+      else confirmExitToModes();
+    }
+  }
+
+  function handleSoftLeft() {
+    handleOkKey();
+  }
+
+  function handleSoftRight() {
+    if (state === 'playing') {
+      requestExitToModeSelect();
+    } else if (state === 'exitconfirm') {
+      cancelExitPrompt();
+    } else if (state === 'scores' || state === 'difficulty') {
+      showStartScreen(true);
+    } else if (state === 'paused') {
+      pauseToMainMenu();
+    } else if (state === 'gameover') {
+      showStartScreen(false);
+    } else {
+      closeToModeSelect();
+    }
+  }
+
   function init() {
     if (initialized) return;
     initialized = true;
@@ -11709,19 +12218,30 @@ const ClassicMode = (() => {
     canvasEl = document.getElementById('classic-canvas');
     cctx = canvasEl ? canvasEl.getContext('2d') : null;
 
-    // Bind D-pad & desktop direction buttons with pointerdown for instant mobile response
+    // Bind physical keypad direction buttons for smooth steering & menu scrolling
     document.querySelectorAll('[data-classic-dir]').forEach((btn) => {
+      const d = btn.dataset.classicDir;
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const d = btn.dataset.classicDir;
         if (state === 'playing') {
-          queueDirection(d);
+          heldDirs[d] = true;
+          steerFromHeldDirs();
+        } else if (d === 'up') {
+          moveMenuCursor(-1);
+        } else if (d === 'down') {
+          moveMenuCursor(1);
         }
       });
+      const releaseDir = () => {
+        if (d in heldDirs) heldDirs[d] = false;
+      };
+      btn.addEventListener('pointerup', releaseDir);
+      btn.addEventListener('pointercancel', releaseDir);
+      btn.addEventListener('pointerleave', releaseDir);
     });
 
-    // Swipe controls on the Classic board canvas
+    // Smooth 360-degree touch swipe/drag controls on the LCD canvas during gameplay
     if (canvasEl) {
       canvasEl.addEventListener('pointerdown', (e) => {
         if (state !== 'playing') return;
@@ -11734,18 +12254,27 @@ const ClassicMode = (() => {
         e.preventDefault();
         const dx = e.clientX - swipeStart.x;
         const dy = e.clientY - swipeStart.y;
-        const threshold = 22;
-        if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
-        if (Math.abs(dx) > Math.abs(dy)) {
-          queueDirection(dx > 0 ? 'right' : 'left');
-        } else {
-          queueDirection(dy > 0 ? 'down' : 'up');
+        const dist = Math.hypot(dx, dy);
+        if (dist < 14) return;
+        setSmoothTargetAngle(Math.atan2(dy, dx));
+        if (dist > 34) {
+          swipeStart = { x: e.clientX - (dx / dist) * 18, y: e.clientY - (dy / dist) * 18 };
         }
-        swipeStart = { x: e.clientX, y: e.clientY };
       }, { passive: false });
 
       canvasEl.addEventListener('pointerup', () => { swipeStart = null; });
       canvasEl.addEventListener('pointercancel', () => { swipeStart = null; });
+
+      // Smooth 360-degree mouse steering on the LCD canvas (like Arena Mode)
+      canvasEl.addEventListener('mousemove', (e) => {
+        if (isTouchDevice || state !== 'playing') return;
+        const rect = canvasEl.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        classicMouse.x = ((e.clientX - rect.left) / rect.width) * WORLD_W;
+        classicMouse.y = ((e.clientY - rect.top) / rect.height) * WORLD_H;
+        classicMouse.active = true;
+      });
+      canvasEl.addEventListener('mouseleave', () => { classicMouse.active = false; });
     }
 
     window.addEventListener('resize', () => {
@@ -11766,7 +12295,8 @@ const ClassicMode = (() => {
 
     active = true;
     state = 'start';
-    resetBoardEntities();
+    menuCursor = hasSavedRun ? 1 : 0;
+    if (!hasSavedRun) resetBoardEntities();
     if (screenEl) screenEl.style.display = 'flex';
     resizeBoard();
     updateUI();
@@ -11776,7 +12306,9 @@ const ClassicMode = (() => {
 
   function closeToModeSelect() {
     stopLoop();
+    clearHeldDirs();
     active = false;
+    if (state === 'playing') hasSavedRun = true;
     state = 'start';
     if (screenEl) screenEl.style.display = 'none';
     goHome();
@@ -11785,45 +12317,71 @@ const ClassicMode = (() => {
   function requestExitToModeSelect() {
     sfxClassicClick();
     if (state === 'playing' || state === 'paused') {
-      const wasPlaying = state === 'playing';
-      if (wasPlaying) pause();
-      showConfirmModal(
-        'Leave Classic Mode?',
-        'Your current run will end and return to Mode Selection.',
-        [
-          { label: 'Keep Playing', primary: true, onClick: () => { closeConfirmModal(); } },
-          { label: 'Exit to Menu', primary: false, onClick: () => { closeConfirmModal(); closeToModeSelect(); } }
-        ]
-      );
+      stopLoop();
+      clearHeldDirs();
+      hasSavedRun = true;
+      prevStateBeforeExit = 'paused';
+      exitCursor = 0;
+      state = 'exitconfirm';
+      updateUI();
+      render();
     } else {
       closeToModeSelect();
     }
+  }
+
+  function cancelExitPrompt() {
+    sfxClassicClick();
+    if (prevStateBeforeExit === 'paused') {
+      state = 'playing';
+      clearHeldDirs();
+      updateUI();
+      ensureLoop();
+    } else {
+      state = 'start';
+      updateUI();
+    }
+  }
+
+  function confirmExitToModes() {
+    sfxClassicClick();
+    hasSavedRun = true;
+    closeToModeSelect();
+  }
+
+  function pauseToMainMenu() {
+    stopLoop();
+    clearHeldDirs();
+    sfxClassicClick();
+    hasSavedRun = true;
+    state = 'start';
+    menuCursor = 1;
+    updateUI();
+    render();
   }
 
   function handleBack() {
-    if (state === 'playing') {
-      pause();
-    } else if (state === 'paused' || state === 'gameover') {
-      showStartScreen();
-    } else {
-      closeToModeSelect();
-    }
+    handleSoftRight();
   }
 
-  function setDifficulty(diff) {
+  function setDifficulty(diff, returnToMenu = false) {
     if (!DIFF_CONFIG[diff]) return;
     sfxClassicClick();
     records.selectedDifficulty = diff;
+    diffCursor = Math.max(0, DIFF_ORDER.indexOf(diff));
     saveRecords();
+    if (returnToMenu) {
+      state = 'start';
+    }
     updateUI();
   }
 
   function startMatch() {
     init();
     sfxClassicClick();
+    hasSavedRun = false;
     resetBoardEntities();
     state = 'playing';
-    stepAccumulator = 0;
     updateUI();
     render();
     ensureLoop();
@@ -11832,6 +12390,9 @@ const ClassicMode = (() => {
   function pause() {
     if (state !== 'playing') return;
     state = 'paused';
+    pauseCursor = 0;
+    hasSavedRun = true;
+    clearHeldDirs();
     stopLoop();
     updateUI();
     render();
@@ -11841,7 +12402,7 @@ const ClassicMode = (() => {
     if (state !== 'paused') return;
     sfxClassicClick();
     state = 'playing';
-    stepAccumulator = 0;
+    clearHeldDirs();
     updateUI();
     ensureLoop();
   }
@@ -11855,11 +12416,16 @@ const ClassicMode = (() => {
     }
   }
 
-  function showStartScreen() {
+  function showStartScreen(preserveSaved = false) {
     stopLoop();
+    clearHeldDirs();
     sfxClassicClick();
-    resetBoardEntities();
+    if (!preserveSaved) {
+      hasSavedRun = false;
+      resetBoardEntities();
+    }
     state = 'start';
+    menuCursor = hasSavedRun ? 1 : 0;
     updateUI();
     render();
   }
@@ -11884,26 +12450,64 @@ const ClassicMode = (() => {
       }
       return;
     }
+
     if (code === 'Escape') {
       e.preventDefault();
-      requestExitToModeSelect();
+      handleSoftRight();
       return;
     }
-    if (code === 'Space') {
-      if (state === 'playing' || state === 'paused') togglePause();
-      else if (state === 'start' || state === 'gameover') startMatch();
-      return;
-    }
-    if (code === 'Enter' && (state === 'start' || state === 'gameover')) {
-      startMatch();
-      return;
-    }
-    if (state !== 'playing') return;
 
-    if (code === 'ArrowUp' || code === 'KeyW') queueDirection('up');
-    else if (code === 'ArrowDown' || code === 'KeyS') queueDirection('down');
-    else if (code === 'ArrowLeft' || code === 'KeyA') queueDirection('left');
-    else if (code === 'ArrowRight' || code === 'KeyD') queueDirection('right');
+    if (state !== 'playing') {
+      if (code === 'ArrowUp' || code === 'KeyW' || code === 'Digit2' || code === 'Numpad8') {
+        moveMenuCursor(-1);
+        return;
+      }
+      if (code === 'ArrowDown' || code === 'KeyS' || code === 'Digit8' || code === 'Numpad2') {
+        moveMenuCursor(1);
+        return;
+      }
+      if (code === 'Enter' || code === 'Space' || code === 'Digit5' || code === 'Numpad5') {
+        handleOkKey();
+        return;
+      }
+      if (state === 'start' && /^Digit[1-5]$/.test(code)) {
+        activateMainMenuIndex(Number(code.slice(5)) - 1);
+        return;
+      }
+      if (state === 'gameover' && (code === 'Digit1' || code === 'Digit2')) {
+        goCursor = code === 'Digit1' ? 0 : 1;
+        handleOkKey();
+        return;
+      }
+      return;
+    }
+
+    // Active gameplay controls (smooth directional steering)
+    if (code === 'Space' || code === 'Digit5' || code === 'Numpad5') {
+      togglePause();
+      return;
+    }
+    if (code === 'ArrowUp' || code === 'KeyW' || code === 'Digit2' || code === 'Numpad8') {
+      heldDirs.up = true;
+      steerFromHeldDirs();
+    } else if (code === 'ArrowDown' || code === 'KeyS' || code === 'Digit8' || code === 'Numpad2') {
+      heldDirs.down = true;
+      steerFromHeldDirs();
+    } else if (code === 'ArrowLeft' || code === 'KeyA' || code === 'Digit4' || code === 'Numpad4') {
+      heldDirs.left = true;
+      steerFromHeldDirs();
+    } else if (code === 'ArrowRight' || code === 'KeyD' || code === 'Digit6' || code === 'Numpad6') {
+      heldDirs.right = true;
+      steerFromHeldDirs();
+    }
+  }
+
+  function handleKeyUp(e) {
+    const code = e.code || '';
+    if (code === 'ArrowUp' || code === 'KeyW' || code === 'Digit2' || code === 'Numpad8') heldDirs.up = false;
+    else if (code === 'ArrowDown' || code === 'KeyS' || code === 'Digit8' || code === 'Numpad2') heldDirs.down = false;
+    else if (code === 'ArrowLeft' || code === 'KeyA' || code === 'Digit4' || code === 'Numpad4') heldDirs.left = false;
+    else if (code === 'ArrowRight' || code === 'KeyD' || code === 'Digit6' || code === 'Numpad6') heldDirs.right = false;
   }
 
   return {
@@ -11911,13 +12515,24 @@ const ClassicMode = (() => {
     get state() { return state; },
     get score() { return score; },
     get snake() { return snake; },
+    get growthUnits() { return growthUnits; },
     get food() { return food; },
+    get bonusFood() { return bonusFood; },
+    get bonusCooldownMs() { return bonusCooldownMs; },
+    get bonusRemainingMs() { return bonusRemainingMs; },
     get records() { return records; },
     init,
     open,
     closeToModeSelect,
     requestExitToModeSelect,
+    cancelExitPrompt,
+    confirmExitToModes,
+    pauseToMainMenu,
     handleBack,
+    handleOkKey,
+    handleSoftLeft,
+    handleSoftRight,
+    activateMainMenuIndex,
     setDifficulty,
     startMatch,
     pause,
@@ -11926,7 +12541,8 @@ const ClassicMode = (() => {
     showStartScreen,
     toggleSound,
     handleKeyDown,
+    handleKeyUp,
     queueDirection,
-    stepSimulation
+    advanceSmoothSimulation
   };
 })();
